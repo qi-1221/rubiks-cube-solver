@@ -16,6 +16,8 @@ Cycle convention for cycles_to_perm():
     the cycle (a, b, c, d) means the sticker at a moves to b, b moves to c,
     c moves to d, and d moves to a.
 """
+import random
+
 SOLVED = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB"
 FACES = "URFDLB"
 FACE_OFFSET = {face: 9 * i for i, face in enumerate(FACES)}
@@ -102,5 +104,26 @@ def apply_moves(state: str, moves: str) -> str:
         state = apply_perm(state, MOVES[move])
     return state
 
-print(face_offset := FACE_OFFSET)  # Debugging: print the face offsets
+def is_solved(state: str) -> bool:
+    """
+    Check if the cube state is solved.
+    """
+    return state == SOLVED
 
+
+def random_scramble(length: int = 20) -> str:
+    """
+    Generate a random scramble of the cube.
+    """
+    moves = list(MOVES.keys())
+    scramble = []
+    last_move = None
+    for _ in range(length):
+        move = random.choice(moves)
+        while last_move and (move[0] == last_move[0]):
+            move = random.choice(moves)
+        scramble.append(move)
+        last_move = move
+    return ' '.join(scramble)
+
+print(random_scramble(20))
