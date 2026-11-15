@@ -111,10 +111,11 @@ def is_solved(state: str) -> bool:
     return state == SOLVED
 
 
-def random_scramble(length: int = 20) -> str:
+def random_scramble(length: int = 20, rng = None) -> str:
     """
     Generate a random scramble of the cube.
     """
+    rng = rng or random.Random()
     moves = list(MOVES.keys())
     scramble = []
     last_move = None
@@ -126,4 +127,4 @@ def random_scramble(length: int = 20) -> str:
         last_move = move
     return ' '.join(scramble)
 
-print(random_scramble(20))
+
