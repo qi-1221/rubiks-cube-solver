@@ -169,7 +169,6 @@ notes.md           running experiment log
 ## Data
 
 - **My own dataset:** photographs of scrambled cubes, six faces per state, each with a hand-recorded ground-truth string, taken under varied lighting, backgrounds and angles. Test states are split off by cube state (not by image) and frozen before any tuning. One lighting condition is held out entirely as a stress test.
-- **Public datasets used for benchmarking:** the Rubik's Cube color dataset from the paper *Color Recognition for Rubik's Cube Robot* (arXiv:1901.03470), available at [`eyeeco/Rubick-s-Cube-Dataset`](https://github.com/eyeeco/Rubick-s-Cube-Dataset).
 
 The full photo set is not in this repository. A small sample is in `data/sample/`.
 
@@ -208,6 +207,4 @@ Possible extensions: synthetic training data, and a small CNN or YOLO-based face
 - Herbert Kociemba for the two-phase algorithm.
 - The authors of the public Rubik's cube color dataset linked above.
 
-## License
 
-MIT. See `LICENSE`. Third-party dependencies keep their own licenses.
