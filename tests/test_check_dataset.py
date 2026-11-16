@@ -12,7 +12,6 @@ Two kinds of test here, and they answer different questions:
 ``--fix`` gets its own tests because it is the one place that writes back to
 ``labels.csv``, and it must never be able to change a label.
 
-    uv sync --extra dataset
     uv run pytest -q tests/test_check_dataset.py
 """
 

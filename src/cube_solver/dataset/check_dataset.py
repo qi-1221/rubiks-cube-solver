@@ -4,10 +4,6 @@
     uv run python -m cube_solver.dataset.check_dataset --state-id s007    # one state
     uv run python -m cube_solver.dataset.check_dataset --fix              # record the results
 
-Requires the ``dataset`` extra::
-
-    uv sync --extra dataset
-
 This is the QA gate, and it is what makes the bulk inbox layout safe.
 
 How it works, without a face detector

@@ -4,10 +4,6 @@
     uv run python -m cube_solver.dataset.extract_patches --state-id s001 --state-id s002
     uv run python -m cube_solver.dataset.extract_patches --overwrite
 
-Requires the ``dataset`` extra (Pillow, NumPy, OpenCV)::
-
-    uv sync --extra dataset
-
 One row per sticker: 54 rows per state, so 54 usable states give 2916 rows.
 Rows are keyed by ``state_id``, and **``state_id`` is the only unit of
 independence**. The 54 stickers of one state share a lighting, a white

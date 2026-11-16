@@ -7,9 +7,8 @@ the photographs themselves reveals the error. The batching rules below are what
 turn that into a refused batch.
 
 Photo fixtures are synthetic solid-colour images written with OpenCV, so these
-tests need no real photographs::
+tests need no real photographs.
 
-    uv sync --extra dataset
     uv run pytest -q tests/test_ingest.py
 """
 

@@ -7,10 +7,6 @@
     # every verified state at once
     uv run python -m cube_solver.dataset.render_state --all
 
-Requires the ``dataset`` extra (Pillow)::
-
-    uv sync --extra dataset
-
 Two separate jobs, and the split matters:
 
 ``render_net_image(state)``
