@@ -8,5 +8,11 @@ wheels/
 
 # Virtual environments
 .venv
-data/raw/
-data/debug/
+
+# Dataset: the two CSVs that are the record of truth stay tracked.
+# Everything reproducible, or too large, stays out.
+data/raw/       # six photos per state; backed up separately, never in git
+data/inbox/     # phone dumps waiting to be ingested
+data/qa/        # generated contact sheets
+data/debug/     # generated debug images
+data/patches.csv  # derived from data/raw + data/labels.csv; rebuild instead
