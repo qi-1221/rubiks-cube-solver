@@ -87,14 +87,10 @@ def test_state_id_example_has_the_declared_width():
 
 
 # ---------------------------------------------------------------------------
-# Helpers. These are the parts of config you fill in; they are skipped, not
-# failing, so the suite stays green while the rest of the pipeline is built.
+# Helpers
 # ---------------------------------------------------------------------------
 
-PENDING = pytest.mark.skip(reason="config helpers not implemented yet")
 
-
-@PENDING
 def test_state_ids_are_three_digits_and_sortable():
     ids = [config.format_state_id(n) for n in range(1, config.PLAN_SIZE + 1)]
     assert len(set(ids)) == len(ids)
@@ -102,26 +98,22 @@ def test_state_ids_are_three_digits_and_sortable():
     assert ids[0] == config.STATE_ID_EXAMPLE
 
 
-@PENDING
 def test_state_id_round_trips():
     for number in (1, 42, config.PLAN_SIZE):
         assert config.parse_state_id(config.format_state_id(number)) == number
 
 
-@PENDING
 def test_state_id_rejects_a_malformed_value():
-    for bad in ("7", "s7", "s0001", "x001", ""):
+    for bad in ("7", "s7", "s000", "s0001", "x001", ""):
         with pytest.raises(ValueError):
             config.parse_state_id(bad)
 
 
-@PENDING
 def test_state_id_accepts_the_declared_shape():
     assert config.is_state_id(config.STATE_ID_EXAMPLE)
     assert not config.is_state_id("s1")
 
 
-@PENDING
 def test_paths_helpers_point_inside_the_data_directory():
     state_id = config.STATE_ID_EXAMPLE
     assert config.raw_dir(state_id).parent == config.RAW_DIR
@@ -131,7 +123,6 @@ def test_paths_helpers_point_inside_the_data_directory():
     assert [path.name for path in config.photo_paths(state_id)] == list(config.PHOTO_FILENAMES)
 
 
-@PENDING
 def test_rgb_for_face_maps_letters_to_the_scheme():
     assert config.rgb_for_face("U") == config.COLOUR_RGB[config.COLOUR_NAME["U"]]
     with pytest.raises(KeyError):

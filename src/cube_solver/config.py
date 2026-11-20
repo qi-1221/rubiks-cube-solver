@@ -218,52 +218,64 @@ PATCH_COLUMNS: Final[tuple[str, ...]] = (
 
 def format_state_id(number: int) -> str:
     """Format a 1-based row number as a state id: ``1 -> "s001"``."""
-    raise NotImplementedError
+    if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+        raise ValueError(f"Row number must be a positive integer (>= 1), got {number!r}")
+    return f"{STATE_ID_PREFIX}{number:0{STATE_ID_WIDTH}d}"
 
 
 def parse_state_id(state_id: str) -> int:
     """Inverse of :func:`format_state_id`. Raise ``ValueError`` if malformed."""
-    raise NotImplementedError
+    if not is_state_id(state_id):
+        raise ValueError(f"Malformed state id: {state_id!r}")
+    return int(state_id[1:])
 
 
 def is_state_id(value: str) -> bool:
     """True if *value* has the ``s001`` shape (does not check the plan)."""
-    raise NotImplementedError
+    if not isinstance(value, str) or len(value) != 1 + STATE_ID_WIDTH:
+        return False
+    digits = value[1:]
+    return (
+        value.startswith(STATE_ID_PREFIX)
+        and digits.isascii()
+        and digits.isdigit()
+        and int(digits) >= 1
+    )
 
 
 def rgb_for_face(face: str) -> tuple[int, int, int]:
     """Display RGB for a face letter (``"U"`` -> white). Raise ``KeyError`` otherwise."""
-    raise NotImplementedError
+    return COLOUR_RGB[COLOUR_NAME[face]]
 
 
 def raw_dir(state_id: str) -> Path:
     """``data/raw/<state_id>/`` — the six canonical photos and ``net.png``."""
-    raise NotImplementedError
+    return DATA_DIR / "raw" / state_id
 
 
 def inbox_dir(state_id: str) -> Path:
     """``data/inbox/<state_id>/`` — where one state's photos are dropped."""
-    raise NotImplementedError
+    return DATA_DIR / "inbox" / state_id
 
 
 def inbox_session_dir(session_id: str) -> Path:
     """``data/inbox/<session_id>/`` — a bulk dump, grouped by capture time."""
-    raise NotImplementedError
+    return DATA_DIR / "inbox" / session_id
 
 
 def qa_dir(state_id: str) -> Path:
     """``data/qa/<state_id>/`` — contact sheets and per-state QA output."""
-    raise NotImplementedError
+    return DATA_DIR / "qa" / state_id
 
 
 def photo_paths(state_id: str) -> tuple[Path, ...]:
     """The six photo paths in ``URFDLB`` order, whether or not they exist."""
-    raise NotImplementedError
+    return tuple(raw_dir(state_id) / filename for filename in PHOTO_FILENAMES)
 
 
 def net_path(state_id: str) -> Path:
     """``data/raw/<state_id>/net.png``."""
-    raise NotImplementedError
+    return raw_dir(state_id) / NET_FILENAME
 
 
 __all__ = [
