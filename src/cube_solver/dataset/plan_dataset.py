@@ -28,10 +28,26 @@ allocation never drifts.
 from __future__ import annotations
 
 import argparse
+import random
+from collections import Counter
 from pathlib import Path
 from typing import Sequence
 
-from ..config import PLAN_COLUMNS, PLAN_CSV
+from .. import dataio
+from ..config import (
+    PLAN_COLUMNS,
+    PLAN_CSV,
+    PLAN_SIZE,
+    SPARE_STATES,
+    STANDARD_LIGHTINGS,
+    STATES_PER_LIGHTING,
+    STRESS_STATES,
+    TEST_PER_LIGHTING,
+    TRAIN_PER_LIGHTING,
+    Lighting,
+    Split,
+    format_state_id,
+)
 
 
 def build_plan(*, seed: int | None = None) -> list[dict[str, str]]:
@@ -49,7 +65,42 @@ def build_plan(*, seed: int | None = None) -> list[dict[str, str]]:
     * Spare rows get ``split=spare`` and an empty ``lighting``; they inherit
       whichever condition they replace.
     """
-    raise NotImplementedError
+    rows: list[dict[str, str]] = []
+    rng = random.Random(seed)
+    next_number = 1
+
+    for lighting in STANDARD_LIGHTINGS:
+        order = list(range(1, STATES_PER_LIGHTING + 1))
+        rng.shuffle(order)
+        for shoot_order, index in enumerate(order, start=1):
+            split = Split.TRAIN if index <= TRAIN_PER_LIGHTING else Split.TEST
+            rows.append(
+                {
+                    "state_id": format_state_id(next_number),
+                    "lighting": lighting.value,
+                    "split": split.value,
+                    "shoot_order": str(shoot_order),
+                    "notes": "",
+                }
+            )
+            next_number += 1
+
+    for lighting, split, count in (
+        (Lighting.STRESS_GLARE, Split.STRESS, STRESS_STATES),
+        (None, Split.SPARE, SPARE_STATES),
+    ):
+        for shoot_order in range(1, count + 1):
+            rows.append(
+                {
+                    "state_id": format_state_id(next_number),
+                    "lighting": "" if lighting is None else lighting.value,
+                    "split": split.value,
+                    "shoot_order": str(shoot_order),
+                    "notes": "",
+                }
+            )
+            next_number += 1
+    return rows
 
 
 def read_plan(path: Path = PLAN_CSV) -> list[dict[str, str]]:
@@ -58,7 +109,14 @@ def read_plan(path: Path = PLAN_CSV) -> list[dict[str, str]]:
     Raises ``dataio.DataIOError`` if the file is missing, the header is wrong,
     or the ids are not ``s001``..``sNNN`` in ascending order with no gaps.
     """
-    raise NotImplementedError
+    rows = dataio.read_rows(path, PLAN_COLUMNS)
+    expected = [format_state_id(number) for number in range(1, len(rows) + 1)]
+    actual = [row["state_id"] for row in rows]
+    if len(rows) != PLAN_SIZE or actual != expected:
+        raise dataio.DataIOError(
+            f"{path}: expected s001..s{PLAN_SIZE:03d} in ascending order with no gaps"
+        )
+    return rows
 
 
 def write_plan(rows: Sequence[dict[str, str]], path: Path = PLAN_CSV, *, force: bool = False) -> None:
@@ -67,7 +125,19 @@ def write_plan(rows: Sequence[dict[str, str]], path: Path = PLAN_CSV, *, force: 
     Prints a one-line summary per lighting: how many train, test, stress and
     spare rows it contains, so a wrong allocation is visible before commit.
     """
-    raise NotImplementedError
+    if path.exists() and not force:
+        raise dataio.DataIOError(f"{path} already exists; pass --force to replace the frozen plan")
+    dataio.write_rows_atomic(path, PLAN_COLUMNS, rows)
+
+    for lighting in (*STANDARD_LIGHTINGS, Lighting.STRESS_GLARE, None):
+        label = "" if lighting is None else lighting.value
+        subset = [row for row in rows if row["lighting"] == label]
+        counts = Counter(row["split"] for row in subset)
+        print(
+            f"{label or 'spare'}: "
+            f"train={counts['train']} test={counts['test']} "
+            f"stress={counts['stress']} spare={counts['spare']}"
+        )
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -104,7 +174,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 def run(args: argparse.Namespace) -> int:
     """Execute one invocation. Returns a process exit code."""
-    raise NotImplementedError
+    rows = build_plan(seed=args.seed)
+    if args.dry_run:
+        for row in rows:
+            print(row)
+        return 0
+    try:
+        write_plan(rows, args.plan_path, force=args.force)
+    except (dataio.DataIOError, OSError) as error:
+        print(f"error: {error}")
+        return 1
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
