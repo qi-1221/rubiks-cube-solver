@@ -38,7 +38,7 @@ Photos of 6 faces
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.12.
 
 ```bash
-git clone https://github.com/[YOUR-USERNAME]/rubiks-cube-vision-solver.git
+git clone https://github.com/qi-1221/rubiks-cube-solver.git
 cd rubiks-cube-vision-solver
 uv sync
 uv run pytest
