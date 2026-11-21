@@ -1,97 +1,45 @@
 # AGENTS.md
 
-Photo dataset upload toolchain for a Rubik's cube solver. This repository
-records states and labels, orders inbox photos, copies them under canonical
-names and hashes them. It does not read pixels. Face extraction, validation and
-`net.png` generation belong to the owner and live outside this repository.
+## Persona & Role
+You are a senior Python and machine learning engineer assisting a Data Science undergraduate building a reproducible computer vision and statistical modeling pipeline for 3x3 Rubik's Cube state reconstruction. Prioritize clean software architecture, leak-free experimental design, and strict adherence to domain invariants over quick hacks.
 
-**Read `README.md` §Conventions before touching anything cube-related.** Sticker
-numbering, the per-face capture orientation and the colour scheme are defined
-there and are requirements, not suggestions. Don't restate them in code comments.
+## Project Context
+This repository (`cube_solver`) reconstructs 54-facelet Rubik's Cube states from six face photographs (`U, R, F, D, L, B`) and benchmarks three color-classification paradigms under non-stationary lighting:
+1. **Unsupervised Clustering:** $k$-Means ($k=6$) baseline.
+2. **Supervised Tabular ML:** SVM and Random Forest trained on CIE $L^*a^*b^*$ and center-relative patch features (`patches.csv`), evaluated strictly via `GroupKFold` grouped by `state_id`.
+3. **Constrained Bipartite Matching:** Minimum-cost assignment (Hungarian algorithm via `scipy.optimize.linear_sum_assignment`) anchored on the six center facelets to enforce exactly 9 stickers per color.
 
 ## Commands
+- **Sync environment:** `uv sync`
+- **Run full test suite:** `uv run pytest -v`
+- **Run specific test module:** `uv run pytest tests/test_dataio.py -v`
+- **Validate dataset integrity:** `uv run python scripts/check_dataset.py`
+- **Dry-run photo ingestion:** `uv run python scripts/ingest.py --inbox data/inbox/<session_id> --session <session_id> --dry-run`
 
-```bash
-uv sync                                                  # needs MSVC C++ Build Tools on Windows for kociemba
-uv run pytest -q                                         # full suite
-uv run pytest -q tests/test_cube.py                      # one file
-uv run pytest -q tests/test_cube.py::test_name           # one test
-uv run python -m cube_solver.dataset.<script> --help     # plan_dataset, enter_state or ingest
-uv build                                                 # must stay working
-```
+## Repository Map
+- `src/cube_solver/config.py`: Single source of truth for filesystem paths, CSV column tuples (`PLAN_COLUMNS`, `LABEL_COLUMNS`, `PATCH_COLUMNS`), `StrEnum` statuses, and color palettes.
+- `src/cube_solver/cube.py`: 54-facelet Kociemba state permutations (`URFDLB`), move parser, and solver helpers.
+- `src/cube_solver/dataio.py`: Atomic CSV/JSON persistence, EXIF `DateTimeOriginal` parsing, and 6-photo batch grouping.
+- `src/cube_solver/terminal_net.py`: ANSI 256-color terminal cross-net renderer.
+- `scripts/`: Thin `argparse` CLI wrappers (`plan_dataset.py`, `enter_state.py`, `ingest.py`, `check_dataset.py`, `render_state.py`, `extract_patches.py`) that delegate all core logic to `src/cube_solver/`.
+- `tests/`: `pytest` unit tests mirroring `src/cube_solver/` (`test_config.py`, `test_cube.py`, `test_dataio.py`).
 
-Always `uv run`; never bare `python`/`pytest`.
+## Code Style & Conventions
+- **Stdlib-only top-level imports:** Module scope inside `src/cube_solver/` may import **only** the Python standard library and sibling modules in `cube_solver`. Import third-party packages (`numpy`, `scipy`, `cv2`, `PIL`, `matplotlib`, `sklearn`, `kociemba`) **inside function bodies** so `uv run pytest` passes on a plain `uv sync` with no optional extras installed.
+- **Typing & paths:** Start every module with `from __future__ import annotations`, provide full type annotations on all functions, and use `pathlib.Path` for all filesystem paths.
+- **Single source of truth:** Import all column names, file paths, and `StrEnum` values (`Split`, `Lighting`, `Status`, `CheckResult`, `ScrambleSource`) from `cube_solver.config`.
 
-There is **no linter, formatter, typechecker, pre-commit hook or CI** configured.
-Don't invent `ruff`/`mypy`/`black` invocations or assume a workflow file exists.
+```python
+# Good: lazy third-party import, pathlib, and config constants
+from __future__ import annotations
 
-A clean tree has no skipped tests. Don't add `pytest.mark.skip` to avoid a
-failure; the upload acceptance tests are the contract.
+from pathlib import Path
+from cube_solver.config import LABEL_COLUMNS, Status
 
-## Layout
 
-| Path | What it is |
-|---|---|
-| `src/cube_solver/cube.py` | Virtual cube. 18 move tables over 54-char `URFDLB` facelet strings. Verified against an independent geometric model and the solver — treat it as the reference implementation. |
-| `src/cube_solver/config.py` | Single source of truth: paths, plan size, CSV column tuples, `StrEnum`s. |
-| `src/cube_solver/dataio.py` | Atomic CSV upsert; EXIF-over-mtime photo ordering, gap grouping, hashing and non-overwriting copies. |
-| `src/cube_solver/dataset/plan_dataset.py` | Reads the frozen plan; recreating it requires `--force` and breaks the split. |
-| `src/cube_solver/dataset/enter_state.py` | Records the scramble-derived label and the two physical check results. |
-| `src/cube_solver/dataset/ingest.py` | Maps inbox photos to states, dry-runs the mapping, copies and hashes them. |
-| `tests/test_imports.py` | Enforces the package-wide rules below, by walking every module. |
+def verify_and_solve(state: str) -> str:
+    import kociemba  # imported inside function body
 
-## Rules an agent will otherwise break
-
-- **Ground truth is `cube.apply_moves(cube.SOLVED, scramble)`.** Never derive a
-  label from a photo, from a rendered net, or by hand. Predicted values must
-  never be written into a label column.
-- **Module scope imports only the standard library and `cube_solver`.** Pillow,
-  the only third-party import used by the package, goes *inside* the function
-  that reads EXIF. A top-level third-party import fails `tests/test_imports.py`.
-- **Dataset CLIs are `main() = run(parse_args(argv))`.** Keep `parse_args` real
-  so `--help` stays the contract. `run()` may raise.
-- **`cube.py` conventions:** permutations are gather-style
-  (`new_state[i] = old_state[perm[i]]`); `compose_perms(a, b)` applies `a` then
-  `b`, the *reverse* of mathematical composition; `random_scramble` takes an
-  `rng` so failures are reproducible.
-- **`kociemba` is a slow oracle**, ~18 ms per solve (99% of suite runtime), and
-  raises `ValueError("Error. Probably cubestring is invalid")` for an illegal
-  cube. Catch and reword that rather than letting it reach the user.
-- **`src/cube_solver/__init__.py` must exist** — the `uv_build` backend fails
-  without it.
-
-## Scope boundaries
-
-Only the upload chain is implemented here: frozen plan, state entry, pending
-states, inbox mapping, bulk fallback, canonical photo names, dry run, copy,
-hash and label metadata. Do not add CV modules, patch extraction, terminal or
-image net rendering, or a `net.png` step. The owner validates photos with
-external tools and generates nets elsewhere.
-
-`rotation_ok` is a schema column only; no code here sets it.
-
-## Data files
-
-`data/plan.csv` was written **once** by `plan_dataset` and committed; the split
-is frozen, so never regenerate it. `data/plan.csv` and `data/labels.csv` are
-tracked. `data/raw/` and `data/inbox/` are gitignored — photos never enter git.
-Any `net.png` the owner generates stays outside git too.
-
-## Windows / PowerShell gotchas (hit repeatedly)
-
-- Multi-line `python -c "..."` gets mangled by PowerShell quoting. Write a
-  scratch `.py` in the temp directory and run that instead.
-- **Never rewrite a file with `Get-Content -Raw | Set-Content`.** PowerShell 5.1
-  writes ANSI, which turns the UTF-8 em dashes in these docstrings into
-  mojibake. Use an editor tool, or `Set-Content -Encoding utf8`.
-- `uv` logs to stderr, so `uv run ... 2>&1 | Select-Object` shows a non-zero
-  exit code even on success. Read the output line, not the exit code.
-
-## Git
-
-- Subjects are plain imperative, no `feat:`/`fix:` prefixes and no scope:
-  `Add photo ingest script`, `Test virtual cube`. Bodies are multi-paragraph,
-  passed with repeated `-m`.
-- One file or one idea per commit.
-- `main` tracks `origin/main`. Rewriting pushed history needs the owner's
-  approval, a local backup tag, and a `git push --force-with-lease origin main`.
+    if len(state) != 54:
+        raise ValueError(f"Expected 54 facelets, got {len(state)}")
+    return kociemba.solve(state)
