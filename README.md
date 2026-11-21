@@ -1,10 +1,10 @@
-# Rubik's Cube Photo Dataset
+# Rubik's Cube photo dataset
 
-Tools for recording cube states and uploading six-photo sets into a labelled dataset. This repository does **not** read pixels: it records the plan and ground-truth labels, orders inbox photos by capture time, copies them under canonical names, hashes them, and updates `data/labels.csv`.
+You record cube states and collect six-photo sets for a Rubik's cube solver. The tools order inbox photos by capture time, copy them into `data/raw`, hash them, and update `data/labels.csv`.
 
-Photo validation, face extraction and `net.png` generation happen outside this repository. The recorded scramble and 54-sticker label are ground truth derived from `cube.apply_moves(cube.SOLVED, scramble)`; use external tools to check that the uploaded photos agree with them.
+You compute each 54-sticker label with `cube.apply_moves(cube.SOLVED, scramble)`. You validate photos, extract faces, and generate `net.png` with your own tools.
 
-> **Status:** dataset collection in progress. The split in `data/plan.csv` is frozen and committed; do not regenerate it.
+You committed the split in `data/plan.csv`. Do not regenerate that file.
 
 ## Setup
 
@@ -17,41 +17,41 @@ uv sync
 uv run pytest
 ```
 
-**Windows note:** install the Microsoft C++ Build Tools ("Desktop development with C++" workload) before `uv sync`, because `kociemba` compiles a C extension on Windows.
+On Windows, install the Microsoft C++ Build Tools ("Desktop development with C++" workload) before `uv sync`. `kociemba` compiles a C extension.
 
 ## Upload workflow
 
-Run each command with `uv run`. Git ignores photos and derived images; the two CSVs are the record of truth.
+Run each command with `uv run`. Git ignores photos. The CSVs stay in git.
 
 ```bash
-# 1. Record the label before shooting. Paste a scramble, or generate one locally.
+# Record the label before you shoot. Paste a scramble or generate one.
 uv run python -m cube_solver.dataset.enter_state s001 --scramble "R U R' U'" --source cstimer --session 2026-11-20-a
 uv run python -m cube_solver.dataset.enter_state s002 --moves 20 --session 2026-11-20-a
 
-# 2. Shoot six JPEGs per state and put them in data/inbox/s001/.
-#    Names do not matter; capture time decides the order.
+# Copy six JPEGs for each state into data/inbox/<state-id>/.
+# Ingest uses capture time to order the six photos.
 
-# 3. Review the proposed mapping. This writes nothing.
+# Print the mapping. Leave files untouched.
 uv run python -m cube_solver.dataset.ingest 2026-11-20-a --dry-run
 
-# 4. Copy the photos into data/raw/s001/ and set status=ingested.
+# Copy the photos into data/raw/<state-id>/ and set status=ingested.
 uv run python -m cube_solver.dataset.ingest 2026-11-20-a --confirm
 
-# 5. Later, record the physical checks after undoing and solving the cube.
+# Record the physical checks after you undo and solve the cube.
 uv run python -m cube_solver.dataset.enter_state s001 --undo --undo-check ok --solveback ok
 ```
 
-You can also dump all photos into `data/inbox/<session_id>/`. Ingest groups them by capture time with a 120 s gap and maps each group to the next pending state in plan shoot order. Prefer one folder per state: the folder name is the join key. For a bulk dump, read the dry-run mapping against the photos on the phone before confirming; a missing photo shifts every later group and the photos alone cannot reveal it.
+Use one folder per state. You use the folder name as the state id. You can dump photos into `data/inbox/<session_id>/`. Ingest groups them by capture time with a 120-second gap and maps each group to the next pending state in plan shoot order. In a bulk dump, one missing photo shifts the groups that follow. Read the dry-run mapping against the photos on your phone before you confirm.
 
-Ingest refuses a batch with a wrong photo count, a missing label, or an existing output directory. It never overwrites photos and never changes the recorded scramble or sticker labels. `rotation_ok` stays blank; no code here sets it.
+Ingest checks the photo count and output directory before it copies files. It also checks each state label. It refuses to overwrite photos and leaves scramble and sticker labels unchanged. Leave `rotation_ok` blank; this toolchain has no step that sets it.
 
-Validation of the uploaded photos is external. Generate `net.png` with your own tooling; this repository neither writes nor requires it.
+You validate photos outside this repo. Generate `net.png` with your own tools. The upload commands do not write or require that file.
 
 ## Conventions
 
-The solver expects a 54-character string made of the letters `U R F D L B`, nine stickers per face, in that face order. Use the face's center sticker to define each letter.
+A 54-character string uses `U R F D L B`, nine stickers per face, in that face order. Use the center sticker of each face to define its letter.
 
-Read a face in the wrong orientation or order and the string still looks *valid*. Treat the rules below as requirements.
+If you read a face in the wrong orientation or order, the string looks valid. Follow the rules below.
 
 ### Sticker numbering
 
@@ -73,43 +73,66 @@ Read stickers row-major, left to right and top to bottom, in Kociemba's facelet 
              └───────────┘
 ```
 
-Read `B` as seen from behind. The `U`/`D` rows align with `B`/`F`. "Top edge of the frame" therefore names a different edge of the cube for different faces. No rotation is applied to the photos. The capture protocol below produces this numbering.
+Read `B` as seen from behind. The `U`/`D` rows align with `B`/`F`. You use a different cube edge as the top edge for each face. The upload tools do not rotate photos. Use the capture protocol below to set each face.
 
 ### Photo capture protocol
 
-Take six photos, one per face, **in string order: `U`, `R`, `F`, `D`, `L`, `B`.**
+This table uses the standard color scheme. If your cube uses another scheme, change `config.COLOUR_NAME` first.
 
-**Rotate the cube between shots. Do not rotate, peel, or swap stickers. Do not move the camera, change zoom, or change the lighting mid-session.**
+| Letter | Color |
+|---|---|
+| `U` | white |
+| `R` | red |
+| `F` | green |
+| `D` | yellow |
+| `L` | orange |
+| `B` | blue |
 
-| # | Face | Put this edge at the top of the frame | Top-left → bottom-right stickers |
-|---|------|---------------------------------------|----------------------------------|
-| 1 | `U` | `B` | U1 = UBL → U9 = UFR |
-| 2 | `R` | `U` | R1 = UFR → R9 = DBR |
-| 3 | `F` | `U` | F1 = UFL → F9 = DFR |
-| 4 | `D` | `F` | D1 = DFL → D9 = DBR |
-| 5 | `L` | `U` | L1 = UBL → L9 = DFL |
-| 6 | `B` | `U` | B1 = UBR → B9 = DBL |
+Take six photos in this order: white, red, green, yellow, orange, blue.
 
-Seat the cube like this: grip the cube by its left and right faces and tip it back to shoot `U` (with the `B` edge up); return upright for `R` and then `F`; tip it forward for `D` (with the `F` edge up); return upright for `L` and then `B`.
+Rotate the cube between shots. Keep stickers fixed, the camera steady, zoom fixed, and lighting fixed.
 
-Shoot one face per image and fill the frame. Reject shots showing two or three faces: the far faces are foreshortened and their stickers are unreadable.
+Top, right, bottom, and left mean those directions in the photo.
+
+| # | Center toward camera | Center above | Center to the right | Center below | Center to the left |
+|---|---|---|---|---|---|
+| 1 | white | blue | red | green | orange |
+| 2 | red | white | blue | yellow | green |
+| 3 | green | white | red | yellow | orange |
+| 4 | yellow | green | red | blue | orange |
+| 5 | orange | white | green | yellow | blue |
+| 6 | blue | white | green | yellow | red |
+
+The white shot has this center cross:
+
+```text
+          blue
+orange    white    red
+          green
+```
+
+Start with the white center toward you and blue above it. Rotate the cube until the next center faces the camera. Match the four neighboring centers before you shoot.
+
+Tilt the cube to see the neighboring centers, then square the target face to the camera. Ignore corner stickers when you set orientation. If the target center matches but a neighboring center does not, you hold the cube wrong.
+
+Shoot one face per image and fill the frame. Reject shots that show two or three faces. Far faces are foreshortened and their stickers are hard to read.
 
 **Framing**
 
-- Keep the whole face visible with no clipped corners, and fill most of the frame.
+- Keep the whole face visible and fill most of the frame.
 - Keep the face within ~30° of perpendicular.
 - A face under ~30% of the image width gives poor samples.
 
 **Lighting**
 
-- Use diffuse, indirect light. Avoid flash, direct sun, and single-source glare.
+- Use diffuse, indirect light. Skip flash, direct sun, and single-source glare.
 - Avoid mixed color temperatures within one face.
-- Matte or worn cubes read better than glossy ones. If your cube is glossy, tilt it a few degrees to move the highlight off-centre.
+- If your cube is glossy, tilt it a few degrees to move the highlight off-centre.
 
 **Background**
 
-- Use a plain background distinct from all six cube colors. Leave a gap to the frame edge.
-- Avoid backgrounds containing cube-colored objects.
+- Use a plain background that differs from all six cube colors. Leave a gap to the frame edge.
+- Keep cube-colored objects out of the background.
 
 **Tolerances**
 
@@ -118,27 +141,38 @@ Shoot one face per image and fill the frame. Reject shots showing two or three f
 
 ### File layout and naming
 
-One directory per cube state, six files prefixed by their position in the `URFDLB` order:
+Use one directory per state. Name the six JPEGs by their position in the `URFDLB` order:
 
 ```
 data/raw/<state-id>/
     1_U.jpg  2_R.jpg  3_F.jpg  4_D.jpg  5_L.jpg  6_B.jpg
 ```
 
-You cannot identify `U` and `D` from the pixels alone. Ingest copies photos into these names using capture order; check the mapping before you confirm.
+| File | Center |
+|---|---|
+| `1_U.jpg` | white |
+| `2_R.jpg` | red |
+| `3_F.jpg` | green |
+| `4_D.jpg` | yellow |
+| `5_L.jpg` | orange |
+| `6_B.jpg` | blue |
+
+You cannot identify `U` and `D` from pixels alone. Ingest copies photos into these names by capture order. Check the mapping before you confirm.
 
 ### Color conventions
 
-- The six center stickers identify the faces. `config.COLOUR_NAME` records the colour name for each face letter.
-- The 54-sticker label is computed from the scramble by `cube.py`, never read from a photo.
-- Use external tools to check photo quality and cube validity before uploading.
+Open `config.COLOUR_NAME` for the color assigned to each face letter. Compute the 54-sticker label from the scramble with `cube.py`. Do not read it from a photo.
+
+Use external tools to check photo quality and cube validity.
 
 ## Data files
 
-- `data/plan.csv`: frozen allocation of state id, lighting, split and shoot order. Committed once; never regenerate.
-- `data/labels.csv`: one row per state, with the scramble, derived facelet string, photo hash, capture time and check results.
-- `data/inbox/`: phone dumps waiting to be ingested. Gitignored.
-- `data/raw/`: canonical six-photo folders. Gitignored.
+| Path | What you do with it |
+|---|---|
+| `data/plan.csv` | You committed the allocation of state id, lighting, split, and shoot order. Do not regenerate it. |
+| `data/labels.csv` | One row per state with the scramble, derived facelet string, photo hash, capture time, and check results. |
+| `data/inbox/` | Phone dumps waiting for ingest. Git ignores this directory. |
+| `data/raw/` | Canonical six-photo folders. Git ignores this directory. |
 
 ## Project structure
 
@@ -152,5 +186,4 @@ tests/                        pytest acceptance tests
 
 ## Acknowledgments
 
-- [`kociemba`](https://github.com/muodov/kociemba) by muodov, a Python/C port of Herbert Kociemba's two-phase algorithm (licensed GPLv2).
-- Herbert Kociemba for the two-phase algorithm.
+muodov wrote [`kociemba`](https://github.com/muodov/kociemba), a Python/C port of Herbert Kociemba's two-phase algorithm (GPLv2). Herbert Kociemba designed the two-phase algorithm.
