@@ -1,64 +1,61 @@
-# Rubik's Cube Vision Solver
+# Rubik's Cube Photo Dataset
 
-A computer-vision pipeline that reads a scrambled 3×3 Rubik's cube from photos and solves it. You feed it six photos; it validates a 54-sticker state, hands that state to Kociemba's two-phase solver, and returns a move sequence.
+Tools for recording cube states and uploading six-photo sets into a labelled dataset. This repository does **not** read pixels: it records the plan and ground-truth labels, orders inbox photos by capture time, copies them under canonical names, hashes them, and updates `data/labels.csv`.
 
-I built this to learn OpenCV and computer vision. The emphasis is on **robustness and measurement**: my own labeled dataset, handling bad lighting and glare, and accuracy numbers broken down by lighting condition rather than one demo that works on my desk.
+Photo validation, face extraction and `net.png` generation happen outside this repository. The recorded scramble and 54-sticker label are ground truth derived from `cube.apply_moves(cube.SOLVED, scramble)`; use external tools to check that the uploaded photos agree with them.
 
-> **Status:** work in progress. See the [roadmap](#roadmap) for what is done and what is next.
-
-## How it works
-
-```
-Photos of 6 faces
-      │
-      ▼
-1. Detect & align      find the face outline, flatten it with a perspective transform
-      │
-      ▼
-2. Segment             split the flattened face into a 3×3 grid, sample each sticker
-      │
-      ▼
-3. Classify colors     CIE L*a*b*, calibrated from the face centers, assigned 9 stickers per color
-      │
-      ▼
-4. Validate            sticker counts, piece validity, orientation and permutation parity
-      │
-      ▼
-5. Solve               Kociemba two-phase algorithm  →  move sequence
-```
-
-### Design goals
-
-- **Per-image color calibration.** On a legal cube the six center stickers are six different colors, so each photo can be calibrated against them instead of fixed thresholds.
-- **Validate before solving.** A single wrong sticker makes the solver fail or return nonsense, so the pipeline catches impossible cube states (and repairs them where it can) before the solver sees them.
-- **Evaluate at the cube level.** One mislabeled sticker breaks the solve, so the headline metric is the fraction of cubes where all 54 stickers are correct.
+> **Status:** dataset collection in progress. The split in `data/plan.csv` is frozen and committed; do not regenerate it.
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.12.
+You need [uv](https://docs.astral.sh/uv/) and Python 3.12.
 
 ```bash
 git clone https://github.com/qi-1221/rubiks-cube-solver.git
-cd rubiks-cube-vision-solver
+cd rubiks-cube-solver
 uv sync
 uv run pytest
 ```
 
-**Windows note:** the `kociemba` package compiles a small C extension, so it needs the Microsoft C++ Build Tools ("Desktop development with C++" workload) installed before `uv sync` will succeed.
+**Windows note:** install the Microsoft C++ Build Tools ("Desktop development with C++" workload) before `uv sync`, because `kociemba` compiles a C extension on Windows.
 
-## Usage
+## Upload workflow
 
-*Not available yet. The command-line interface will be documented here once the end-to-end pipeline works.*
+Run each command with `uv run`. Git ignores photos and derived images; the two CSVs are the record of truth.
+
+```bash
+# 1. Record the label before shooting. Paste a scramble, or generate one locally.
+uv run python -m cube_solver.dataset.enter_state s001 --scramble "R U R' U'" --source cstimer --session 2026-11-20-a
+uv run python -m cube_solver.dataset.enter_state s002 --moves 20 --session 2026-11-20-a
+
+# 2. Shoot six JPEGs per state and put them in data/inbox/s001/.
+#    Names do not matter; capture time decides the order.
+
+# 3. Review the proposed mapping. This writes nothing.
+uv run python -m cube_solver.dataset.ingest 2026-11-20-a --dry-run
+
+# 4. Copy the photos into data/raw/s001/ and set status=ingested.
+uv run python -m cube_solver.dataset.ingest 2026-11-20-a --confirm
+
+# 5. Later, record the physical checks after undoing and solving the cube.
+uv run python -m cube_solver.dataset.enter_state s001 --undo --undo-check ok --solveback ok
+```
+
+You can also dump all photos into `data/inbox/<session_id>/`. Ingest groups them by capture time with a 120 s gap and maps each group to the next pending state in plan shoot order. Prefer one folder per state: the folder name is the join key. For a bulk dump, read the dry-run mapping against the photos on the phone before confirming; a missing photo shifts every later group and the photos alone cannot reveal it.
+
+Ingest refuses a batch with a wrong photo count, a missing label, or an existing output directory. It never overwrites photos and never changes the recorded scramble or sticker labels. `rotation_ok` stays blank; no code here sets it.
+
+Validation of the uploaded photos is external. Generate `net.png` with your own tooling; this repository neither writes nor requires it.
 
 ## Conventions
 
-The solver expects a 54-character string made of the letters `U R F D L B`, nine stickers per face, in that face order. Each letter is defined by the face's center sticker.
+The solver expects a 54-character string made of the letters `U R F D L B`, nine stickers per face, in that face order. Use the face's center sticker to define each letter.
 
-Read a face in the wrong orientation or order and the string still looks *valid*, so the solve comes out confidently wrong instead of failing. Treat everything below as a requirement.
+Read a face in the wrong orientation or order and the string still looks *valid*. Treat the rules below as requirements.
 
 ### Sticker numbering
 
-Stickers are read row-major, left to right and top to bottom, in Kociemba's facelet order, `U R F D L B`. That order differs from the faces you see from one corner of the cube:
+Read stickers row-major, left to right and top to bottom, in Kociemba's facelet order, `U R F D L B`. That order differs from the faces you see from one corner of the cube:
 
 ```
              ┌───────────┐
@@ -76,13 +73,13 @@ Stickers are read row-major, left to right and top to bottom, in Kociemba's face
              └───────────┘
 ```
 
-`B` is read as seen from behind, and the `U`/`D` rows align with `B`/`F`. "Top edge of the frame" therefore names a different edge of the cube for different faces. The software applies **no rotation** to the photos. The capture protocol below produces this numbering directly.
+Read `B` as seen from behind. The `U`/`D` rows align with `B`/`F`. "Top edge of the frame" therefore names a different edge of the cube for different faces. No rotation is applied to the photos. The capture protocol below produces this numbering.
 
 ### Photo capture protocol
 
-Six photos, one per face, **taken in string order: `U`, `R`, `F`, `D`, `L`, `B`.**
+Take six photos, one per face, **in string order: `U`, `R`, `F`, `D`, `L`, `B`.**
 
-**Rotate the cube between shots. Never rotate, peel or swap stickers, and don't move the camera, change zoom or change the lighting mid-session.**
+**Rotate the cube between shots. Do not rotate, peel, or swap stickers. Do not move the camera, change zoom, or change the lighting mid-session.**
 
 | # | Face | Put this edge at the top of the frame | Top-left → bottom-right stickers |
 |---|------|---------------------------------------|----------------------------------|
@@ -93,118 +90,67 @@ Six photos, one per face, **taken in string order: `U`, `R`, `F`, `D`, `L`, `B`.
 | 5 | `L` | `U` | L1 = UBL → L9 = DFL |
 | 6 | `B` | `U` | B1 = UBR → B9 = DBL |
 
-A seating sequence that works: grip the cube by its left and right faces and tip it back to shoot `U` (with the `B` edge up); return upright for `R` and then `F`; tip it forward for `D` (with the `F` edge up); upright again for `L` and then `B`.
+Seat the cube like this: grip the cube by its left and right faces and tip it back to shoot `U` (with the `B` edge up); return upright for `R` and then `F`; tip it forward for `D` (with the `F` edge up); return upright for `L` and then `B`.
 
-**One face per image, filling the frame.** The pipeline rejects shots showing two or three faces: the far faces are foreshortened, their stickers are unreadable, and the perspective no longer matches the 3×3 grid the sampler assumes.
+Shoot one face per image and fill the frame. Reject shots showing two or three faces: the far faces are foreshortened and their stickers are unreadable.
 
 **Framing**
 
-- The whole face is visible, no clipped corners, and it fills most of the frame.
-- Roughly square-on: within ~30° of perpendicular works, since the perspective transform rectifies the outline. Beyond that the grid stops lining up with the stickers.
-- A face occupying less than ~30% of the image width won't sample reliably.
+- Keep the whole face visible with no clipped corners, and fill most of the frame.
+- Keep the face within ~30° of perpendicular.
+- A face under ~30% of the image width gives poor samples.
 
 **Lighting**
 
-- Diffuse, indirect light. No flash, no direct sun, no single-source glare: specular highlights on glossy stickers are the main cause of misreads.
-- Avoid mixed color temperatures (e.g. window plus tungsten) within one face.
-- Matte or worn cubes read better than glossy new ones. If yours is glossy, tilt it a few degrees so the highlight sits off-centre.
+- Use diffuse, indirect light. Avoid flash, direct sun, and single-source glare.
+- Avoid mixed color temperatures within one face.
+- Matte or worn cubes read better than glossy ones. If your cube is glossy, tilt it a few degrees to move the highlight off-centre.
 
 **Background**
 
-- Plain, clearly distinct from all six cube colors, with a gap to the frame edge so the contour detector can isolate the face.
+- Use a plain background distinct from all six cube colors. Leave a gap to the frame edge.
 - Avoid backgrounds containing cube-colored objects.
 
 **Tolerances**
 
-- The pipeline calibrates colors per session from the six center stickers, so white balance doesn't have to be correct, but it must stay **constant across all six photos** of one state. If the light changes, reshoot all six.
-- Nothing may occlude the face: no fingers, reflections, tape or stands.
+- Keep white balance constant across the six photos of one state. If the light changes, reshoot the six.
+- Keep fingers, reflections, tape, and stands off the face.
 
 ### File layout and naming
 
-One directory per cube state, six files prefixed by their position in the `URFDLB` order. The loader checks names, count and order before any color work starts, so a missing or mis-ordered shot fails early:
+One directory per cube state, six files prefixed by their position in the `URFDLB` order:
 
 ```
 data/raw/<state-id>/
     1_U.jpg  2_R.jpg  3_F.jpg  4_D.jpg  5_L.jpg  6_B.jpg
-    state.txt     # optional ground truth: the scramble or the 54-char string
 ```
 
-You can't identify `U` and `D` from the pixels; their orientation exists only in the filename. A misnamed file looks exactly like a misoriented cube, so the loader validates names, count and order up front.
+You cannot identify `U` and `D` from the pixels alone. Ingest copies photos into these names using capture order; check the mapping before you confirm.
 
 ### Color conventions
 
-- The pipeline takes reference colors from the six **center stickers**, which stay fixed on a legal cube. Nothing needs hand calibration, and the baseline needs no training data.
-- The classifier assigns stickers under a 9-per-color capacity constraint (Hungarian assignment) instead of plain nearest-neighbour, so an ambiguous sticker gets corrected against the rest of the cube rather than breaking the solve without warning.
-- The pipeline validates facelets (counts, legal corner and edge color combinations, twist and permutation parity) before solving. It reports an impossible cube as a capture error and never hands it to Kociemba.
+- The six center stickers identify the faces. `config.COLOUR_NAME` records the colour name for each face letter.
+- The 54-sticker label is computed from the scramble by `cube.py`, never read from a photo.
+- Use external tools to check photo quality and cube validity before uploading.
 
-## Debug output
+## Data files
 
-Each run leaves files you can inspect:
-
-- an annotated copy of each photo showing the detected face outline and the 3×3 sample patches;
-- `net.png`, the six faces unfolded into the flat layout above and filled with the colors the pipeline read;
-- per-color sticker counts, plus the stickers the classifier could not resolve.
-
-Start with `net.png`: put the real cube next to it before trusting a solution. If the net doesn't match the cube, redo the capture; the solver is fine.
-
-## Webcam mode (planned)
-
-*Not implemented yet.* Live capture will follow the same six-step protocol rather than trying to read several faces at once: the app prompts for one face at a time in `URFDLB` order, shows the required top edge on screen (`B` for `U`, `F` for `D`, `U` otherwise), and captures on a keypress. I rotate the cube between prompts; the camera stays put.
-
-Multi-face shots won't work live either; there is no "just show me three sides" mode. The camera stays fixed and you present one face at a time, exactly as in the photo workflow, so both modes share face detection and color classification.
-
-Planned extras: temporal voting (accept a face only after several consecutive frames agree, which handles glare and motion blur) and a live overlay that highlights each sticker once the classifier reads it with confidence. Photos remain the reference implementation and the fallback; a webcam cannot match a still photo for color fidelity.
+- `data/plan.csv`: frozen allocation of state id, lighting, split and shoot order. Committed once; never regenerate.
+- `data/labels.csv`: one row per state, with the scramble, derived facelet string, photo hash, capture time and check results.
+- `data/inbox/`: phone dumps waiting to be ingested. Gitignored.
+- `data/raw/`: canonical six-photo folders. Gitignored.
 
 ## Project structure
 
 ```
-src/cube_solver/   pipeline code
-tests/             pytest tests
-data/sample/       a few example photos
-data/raw/          full photo set (not committed)
-data/debug/        generated debug images (not committed)
-notes.md           running experiment log
+src/cube_solver/cube.py       virtual cube and move tables
+src/cube_solver/config.py     paths, schemas and enumerations
+src/cube_solver/dataio.py     CSV, EXIF ordering, grouping, hashing and copies
+src/cube_solver/dataset/      plan, state entry and ingest CLIs
+tests/                        pytest acceptance tests
 ```
-
-## Data
-
-- **My own dataset:** photographs of scrambled cubes, six faces per state, each with a hand-recorded ground-truth string, shot under varied lighting, backgrounds and angles. I split test states by cube state rather than by image, and freeze the split before tuning. One lighting condition is held out entirely as a stress test.
-
-The repository ships a small sample in `data/sample/`. The full photo set stays on my machine.
-
-## Results
-
-*To be filled in as milestones complete.*
-
-| Method | Sticker accuracy | Cube accuracy (all 54 correct) |
-|---|---|---|
-| HSV thresholds (baseline) | – | – |
-| L\*a\*b\* + nearest center | – | – |
-| + center normalization | – | – |
-| + 9-per-color constraint | – | – |
-| + validation and repair | – | – |
-
-I'll report results separately for the standard test set and the held-out lighting condition, with a gallery of failure cases and what caused them.
-
-## Roadmap
-
-- [ ] **M0:** solver wrapper and a virtual cube, verified against the solver
-- [ ] **M1:** capture protocol and conventions
-- [ ] **M2:** own dataset collected, labeled and split
-- [ ] **M3:** face detection and perspective correction
-- [ ] **M4:** grid segmentation and sticker sampling
-- [ ] **M5:** baseline color classification and evaluation harness
-- [ ] **M6:** robust color classification (center normalization, constraints, ablation)
-- [ ] **M7:** validation and automatic repair
-- [ ] **M8:** end-to-end pipeline and final evaluation
-- [ ] **M9:** [webcam mode](#webcam-mode-planned), same protocol, one face at a time
-
-Possible extensions: synthetic training data, and a small CNN or YOLO-based face detector compared against the classical approach.
 
 ## Acknowledgments
 
 - [`kociemba`](https://github.com/muodov/kociemba) by muodov, a Python/C port of Herbert Kociemba's two-phase algorithm (licensed GPLv2).
 - Herbert Kociemba for the two-phase algorithm.
-- The authors of the public Rubik's cube color dataset linked above.
-
-

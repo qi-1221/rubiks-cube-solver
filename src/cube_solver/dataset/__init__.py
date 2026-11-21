@@ -1,4 +1,4 @@
-"""Dataset collection scripts for the colour classifier.
+"""Scripts for recording and uploading the photo dataset.
 
 Run every entry point as a module so that imports resolve without path hacks::
 
