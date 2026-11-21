@@ -42,16 +42,15 @@ def test_glare_is_held_out_of_the_standard_lightings():
 
 def test_the_colour_scheme_covers_every_face():
     assert set(config.COLOUR_NAME) == set(FACES)
-    assert set(config.COLOUR_RGB) == set(config.COLOUR_NAME.values())
 
 
 def test_schemas_have_unique_columns():
-    for columns in (config.PLAN_COLUMNS, config.LABEL_COLUMNS, config.PATCH_COLUMNS):
+    for columns in (config.PLAN_COLUMNS, config.LABEL_COLUMNS):
         assert len(columns) == len(set(columns))
 
 
-def test_the_label_schema_carries_the_audit_columns():
-    """The QA and integrity columns exist, so they cannot be added retroactively."""
+def test_the_label_schema_carries_the_upload_columns():
+    """The integrity columns exist, so they cannot be added retroactively."""
     for column in (
         "facelet_string",
         "scramble",
@@ -118,12 +117,4 @@ def test_paths_helpers_point_inside_the_data_directory():
     state_id = config.STATE_ID_EXAMPLE
     assert config.raw_dir(state_id).parent == config.RAW_DIR
     assert config.inbox_dir(state_id).parent == config.INBOX_DIR
-    assert config.qa_dir(state_id).parent == config.QA_DIR
-    assert config.net_path(state_id).name == config.NET_FILENAME
     assert [path.name for path in config.photo_paths(state_id)] == list(config.PHOTO_FILENAMES)
-
-
-def test_rgb_for_face_maps_letters_to_the_scheme():
-    assert config.rgb_for_face("U") == config.COLOUR_RGB[config.COLOUR_NAME["U"]]
-    with pytest.raises(KeyError):
-        config.rgb_for_face("X")

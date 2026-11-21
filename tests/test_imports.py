@@ -1,15 +1,13 @@
 """Package-level smoke tests: every module imports, every CLI answers --help.
 
-Two rules are enforced here, and both exist to keep the dataset work runnable
-while it is half finished:
+Two rules are enforced here:
 
 * **module scope may import only the standard library and ``cube_solver``.**
-  Pillow, OpenCV and NumPy are imported inside function bodies, so
-  ``uv run pytest`` works after a plain ``uv sync`` with no optional extras.
-  A stray top-level ``import cv2`` shows up here as an ImportError rather than
-  as a confusing failure in an unrelated test.
-* **every entry point is reachable.** ``--help`` must work before the body is
-  implemented, so the flags are the design and not an afterthought.
+  Pillow, the only third-party dependency used here, is imported inside the
+  function that reads EXIF timestamps. A stray top-level import shows up here
+  as an ImportError rather than as a confusing failure elsewhere.
+* **every upload entry point is reachable.** ``--help`` must answer for each
+  CLI, so the flags stay the contract even when the body changes.
 """
 
 import importlib
@@ -25,7 +23,6 @@ LIBRARY_MODULES = [
     "cube_solver.config",
     "cube_solver.cube",
     "cube_solver.dataio",
-    "cube_solver.terminal_net",
 ]
 
 #: Modules that are run as ``python -m ...`` and must support ``--help``.
@@ -33,9 +30,6 @@ CLI_MODULES = [
     "cube_solver.dataset.plan_dataset",
     "cube_solver.dataset.enter_state",
     "cube_solver.dataset.ingest",
-    "cube_solver.dataset.check_dataset",
-    "cube_solver.dataset.render_state",
-    "cube_solver.dataset.extract_patches",
 ]
 
 

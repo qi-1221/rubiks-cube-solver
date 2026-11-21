@@ -5,9 +5,8 @@ from this module, so each schema is declared exactly once. Nothing here
 performs I/O and importing it has no side effects.
 
 Convention for every module in this package: module scope may import only the
-standard library and ``cube_solver``. Third-party imports (Pillow, OpenCV,
-NumPy) belong inside function bodies so that ``uv run pytest`` works on a
-plain ``uv sync`` with no optional extras installed.
+standard library and ``cube_solver``. Pillow, the only third-party dependency
+used here, is imported inside the function that reads EXIF timestamps.
 """
 
 from __future__ import annotations
@@ -27,12 +26,9 @@ ROOT: Final = Path(__file__).resolve().parents[2]
 DATA_DIR: Final = ROOT / "data"
 PLAN_CSV: Final = DATA_DIR / "plan.csv"
 LABELS_CSV: Final = DATA_DIR / "labels.csv"
-PATCHES_CSV: Final = DATA_DIR / "patches.csv"
 INBOX_DIR: Final = DATA_DIR / "inbox"
 RAW_DIR: Final = DATA_DIR / "raw"
-QA_DIR: Final = DATA_DIR / "qa"
 
-NET_FILENAME: Final = "net.png"
 STATE_TXT_FILENAME: Final = "state.txt"
 
 #: Files expected in ``data/raw/<state_id>/``, in capture order (URFDLB).
@@ -50,20 +46,6 @@ PHOTOS_PER_STATE: Final = len(PHOTO_FILENAMES)
 #: the Japanese scheme, where white is opposite blue).
 COLOUR_NAME: Final[Mapping[str, str]] = MappingProxyType(
     {"U": "white", "R": "red", "F": "green", "D": "yellow", "L": "orange", "B": "blue"}
-)
-
-#: Display colours only, used by the net renderers. The classifier calibrates
-#: from the six centre stickers in the image, so these values never become a
-#: classification threshold.
-COLOUR_RGB: Final[Mapping[str, tuple[int, int, int]]] = MappingProxyType(
-    {
-        "white": (245, 245, 245),
-        "red": (200, 30, 40),
-        "green": (0, 150, 70),
-        "yellow": (245, 215, 0),
-        "orange": (240, 130, 20),
-        "blue": (20, 60, 190),
-    }
 )
 
 # ---------------------------------------------------------------------------
@@ -188,28 +170,6 @@ LABEL_COLUMNS: Final[tuple[str, ...]] = (
     "notes",
 )
 
-#: One row per sticker patch, built by extract_patches.py. ``expected_colour``
-#: is ground truth: never use it, or anything derived from it, as a feature.
-PATCH_COLUMNS: Final[tuple[str, ...]] = (
-    "state_id",
-    "face",
-    "row",
-    "col",
-    "facelet_index",
-    "expected_colour",
-    "r",
-    "g",
-    "b",
-    "lab_l",
-    "lab_a",
-    "lab_b",
-    "rel_l",
-    "rel_a",
-    "rel_b",
-    "glare",
-    "image_path",
-)
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -243,13 +203,8 @@ def is_state_id(value: str) -> bool:
     )
 
 
-def rgb_for_face(face: str) -> tuple[int, int, int]:
-    """Display RGB for a face letter (``"U"`` -> white). Raise ``KeyError`` otherwise."""
-    return COLOUR_RGB[COLOUR_NAME[face]]
-
-
 def raw_dir(state_id: str) -> Path:
-    """``data/raw/<state_id>/`` — the six canonical photos and ``net.png``."""
+    """``data/raw/<state_id>/`` — the six canonical photos for one state."""
     return DATA_DIR / "raw" / state_id
 
 
@@ -263,41 +218,26 @@ def inbox_session_dir(session_id: str) -> Path:
     return DATA_DIR / "inbox" / session_id
 
 
-def qa_dir(state_id: str) -> Path:
-    """``data/qa/<state_id>/`` — contact sheets and per-state QA output."""
-    return DATA_DIR / "qa" / state_id
-
-
 def photo_paths(state_id: str) -> tuple[Path, ...]:
     """The six photo paths in ``URFDLB`` order, whether or not they exist."""
     return tuple(raw_dir(state_id) / filename for filename in PHOTO_FILENAMES)
-
-
-def net_path(state_id: str) -> Path:
-    """``data/raw/<state_id>/net.png``."""
-    return raw_dir(state_id) / NET_FILENAME
 
 
 __all__ = [
     "ACTIVE_STATES",
     "ALL_LIGHTINGS",
     "COLOUR_NAME",
-    "COLOUR_RGB",
     "CheckResult",
     "DATA_DIR",
     "INBOX_DIR",
     "LABELS_CSV",
     "LEARNING_CURVE_SIZES",
     "Lighting",
-    "NET_FILENAME",
-    "PATCHES_CSV",
-    "PATCH_COLUMNS",
     "PHOTOS_PER_STATE",
     "PHOTO_FILENAMES",
     "PLAN_COLUMNS",
     "PLAN_CSV",
     "PLAN_SIZE",
-    "QA_DIR",
     "RAW_DIR",
     "ROOT",
     "ScrambleSource",
@@ -313,10 +253,7 @@ __all__ = [
     "inbox_dir",
     "inbox_session_dir",
     "is_state_id",
-    "net_path",
     "parse_state_id",
     "photo_paths",
-    "qa_dir",
     "raw_dir",
-    "rgb_for_face",
 ]
