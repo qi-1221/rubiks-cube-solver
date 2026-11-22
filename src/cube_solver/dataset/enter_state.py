@@ -37,6 +37,7 @@ from ..config import (
     CheckResult,
     ScrambleSource,
     Status,
+    is_state_id,
 )
 from . import plan_dataset
 
@@ -102,12 +103,15 @@ def record_pending(
     background: str = "",
     notes: str = "",
     labels_path: Path = LABELS_CSV,
+    lighting: str = "",
+    split: str = "",
+    plan: bool = True,
 ) -> str:
     """Insert or update the ``pending_photos`` row and return ``"inserted"``/``"updated"``.
 
-    ``lighting`` and ``split`` are copied from ``plan.csv`` rather than passed
-    in, so a state can never disagree with the frozen plan. Raises
-    ``ValueError`` if *state_id* is not in the plan.
+    With *plan* true, ``lighting`` and ``split`` come from ``plan.csv`` and an
+    id outside the plan is refused. With *plan* false, both are declared by the
+    caller, the plan is not read, and an existing label row is refused.
 
     Called before the photos are taken, so the id exists first and there is no
     manual photo-to-label matching afterwards.
@@ -115,11 +119,24 @@ def record_pending(
     scramble = parse_scramble(scramble)
     if state != cube.apply_moves(cube.SOLVED, scramble):
         raise ValueError(f"{state_id}: state is not cube.apply_moves(SOLVED, scramble)")
-    plan_row = next(
-        (row for row in plan_dataset.read_plan() if row["state_id"] == state_id), None
-    )
-    if plan_row is None:
-        raise ValueError(f"{state_id} is not in the frozen plan")
+
+    if plan:
+        plan_row = next(
+            (row for row in plan_dataset.read_plan() if row["state_id"] == state_id), None
+        )
+        if plan_row is None:
+            raise ValueError(f"{state_id} is not in the frozen plan")
+        lighting = plan_row["lighting"]
+        split = plan_row["split"]
+    else:
+        if not is_state_id(state_id):
+            raise ValueError(f"{state_id} is not a valid state id")
+        if labels_path.exists():
+            existing = dataio.read_rows(labels_path, LABEL_COLUMNS)
+            if any(row["state_id"] == state_id for row in existing):
+                raise ValueError(
+                    f"{state_id} already has a label in {labels_path}; refusing to overwrite"
+                )
 
     row = {column: "" for column in LABEL_COLUMNS}
     row.update(
@@ -128,8 +145,8 @@ def record_pending(
         scramble=scramble,
         scramble_source=source.value,
         cube_id=cube_id,
-        lighting=plan_row["lighting"],
-        split=plan_row["split"],
+        lighting=lighting,
+        split=split,
         session_id=session_id,
         camera=camera,
         background=background,
@@ -221,6 +238,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--background", default="", help="mat or surface used")
     parser.add_argument("--notes", default="", help="free-text note for this state")
     parser.add_argument(
+        "--no-plan",
+        action="store_true",
+        help="declare lighting and split here instead of copying them from plan.csv",
+    )
+    parser.add_argument("--lighting", default="", help="free-text lighting; required with --no-plan")
+    parser.add_argument("--split", default="", help="optional split label; blank by default")
+    parser.add_argument("--no-split", action="store_true", help="write an empty split label")
+    parser.add_argument(
         "--undo",
         action="store_true",
         help="second invocation: record the physical checks instead of creating the state",
@@ -256,6 +281,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 def run(args: argparse.Namespace) -> int:
     """Execute one invocation. Returns a process exit code."""
     try:
+        if args.no_plan and not args.lighting:
+            raise ValueError("--lighting is required with --no-plan")
+        split = "" if args.no_split else args.split
         if args.undo:
             count = existing_photo_count(args.state_id)
             if count < PHOTOS_PER_STATE:
@@ -297,6 +325,9 @@ def run(args: argparse.Namespace) -> int:
             background=args.background,
             notes=args.notes,
             labels_path=args.labels_path,
+            lighting=args.lighting,
+            split=split,
+            plan=not args.no_plan,
         )
         print(f"{result}: {args.state_id} pending_photos")
         return 0

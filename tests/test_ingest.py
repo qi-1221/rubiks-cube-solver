@@ -308,3 +308,13 @@ def test_run_defaults_to_a_read_only_dry_run(monkeypatch, tmp_path, capsys):
     assert "dry run; nothing written" in output
     assert not config.RAW_DIR.exists()
     assert labels.read_bytes() == before
+
+
+def test_pending_states_outside_the_plan_need_no_plan_mode(tmp_path):
+    labels = write_labels(
+        tmp_path / "labels.csv",
+        [make_label("s061", 0, session="debug"), make_label("s062", 1, session="debug")],
+    )
+    with pytest.raises(ValueError, match="frozen plan"):
+        ingest.pending_states("debug", labels)
+    assert ingest.pending_states("debug", labels, plan=False) == ["s061", "s062"]
