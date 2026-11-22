@@ -56,15 +56,12 @@ def quad_from_contour(contour: np.ndarray) -> np.ndarray:
     hull = cv2.convexHull(contour)
     peri = cv2.arcLength(hull, True)
 
-    corners = None
     for epsilon in np.linspace(0.01, 0.1, 20):
         approx = cv2.approxPolyDP(hull, epsilon * peri, True)
         if len(approx) == 4:
-            corners = approx
-            break
-    if corners is None:
-        raise ValueError("Could not find a quadrilateral in the contour.")
-    return corners.reshape(4, 2)
+            return approx.reshape(4, 2)
+    return None
+   
 def order_quad(points: np.ndarray) -> np.ndarray: 
     """Order the quadrilateral points in the order: top-left, top-right, bottom-right, bottom-left."""
     rect = np.zeros((4, 2), dtype="float32")
@@ -157,6 +154,8 @@ def assemble(all_stickers: dict[str, list[np.ndarray]], palette: dict[str, np.nd
         labels = classify.classify_anchors(stickers, palette)
     elif classify_method == "kmeans":
         labels = classify.classify_kmeans(stickers, palette)
+    elif classify_method == "hungarian":
+        labels = classify.classify_hungarian(stickers, palette)
     else:
         raise ValueError(f"Unknown classification method: {classify_method}")
     state_str = "".join(labels)
