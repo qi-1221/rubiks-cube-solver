@@ -7,14 +7,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from vision import config
+from vision import config, classify
 
 # Photo loading
 def load_image(path: Path) -> np.ndarray:
     if path is None or not path.exists():
         raise FileNotFoundError(f"Image file not found: {path}")
     return cv2.imread(str(path))
-
 
 # Geometry
 def to_lab_float(bgr: np.ndarray) -> np.ndarray:
@@ -33,8 +32,15 @@ def background_colour(lab: np.ndarray) -> np.ndarray:
     return np.median(border_lab, axis=0)
 def face_mask(lab: np.ndarray, background: np.ndarray) -> np.ndarray:
     """Return a mask of the face region, excluding the background."""
-    dist = np.linalg.norm(lab - background, axis=2)
-    mask = (dist > config.BG_DIST_THRESHOLD).astype(np.uint8) * 255
+    diff = lab - background
+
+    #weighted distance: resists dim lighting (L*) \
+    weighted_dist = np.sqrt(
+        (0.4 * diff[:, :, 0]) ** 2
+        + (1.5 * diff[:, :, 1]) ** 2
+        + (1.5 * diff[:, :, 2]) ** 2
+    )
+    mask = (weighted_dist > config.BG_DIST_THRESHOLD).astype(np.uint8) * 255
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (31, 31))
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
@@ -90,10 +96,66 @@ def warp_face(image: np.ndarray, quad: np.ndarray) -> np.ndarray:
     return warped
 
 # Sampling
-def sample_face(face: np.ndarray) -> list[dict[str, object]]:...
+def sample_face(face: np.ndarray) -> list[np.ndarray]:
+    """Sample all the face stickers and return a list of sticker data in order """
+    h, w = face.shape[:2]
+    stickers = []
+    #Split the face into a grid of stickers
+    cell_size = config.WARP_PX // config.GRID
+    for row in range(config.GRID):
+        for col in range(config.GRID):
+            x = row * cell_size
+            y = col * cell_size
+            cell = face[x:x + cell_size, y:y + cell_size]
+            # Compute the medan colorof the centre region of the cell
+            centre = int(config.CELL_CENTRE_FRAC * cell_size)
+            margin = (cell_size - centre) // 2
+            centre_region = cell[margin:margin + centre, margin:margin + centre]
+            median_color = np.median(centre_region.reshape(-1, 3), axis=0)
+            lab_color = to_lab_float(median_color.reshape(1, 1, 3)).reshape(3)
+            stickers.append(lab_color)
+    return stickers
+
+#Get the centre stciker of each face
+def get_centre_stickers(stickers: list[np.ndarray]) -> np.ndarray:
+    """Return centre stickers lab color for a face."""
+    return stickers[4]
+
+def sample_state(state: str) -> tuple[dict[str, list[np.ndarray]], dict[str, np.ndarray]]:
+    """Sample all 6 faces of a cube state and return (face_stickers, centre_palette)."""
+    state_dir = config.RAW_DIR / state
+    if not state_dir.exists():
+        raise FileNotFoundError(f"State directory not found: {state_dir}")
+
+    face_stickers: dict[str, list[np.ndarray]] = {}
+    centre_palette: dict[str, np.ndarray] = {}
+
+    for face in config.FACES:
+        photo_path = state_dir / config.PHOTO_NAME[face]
+        image = load_image(photo_path)
+        quad = detect_face(image)
+        if quad is None:
+            raise ValueError(f"Face not detected in {photo_path}")
+
+        warped_face = warp_face(image, quad)
+        stickers = sample_face(warped_face)
+        face_stickers[face] = stickers
+
+        centre_palette[face] = get_centre_stickers(stickers)
+
+    return face_stickers, centre_palette
     
+
 # Assembly
-def assemble(stickers: list[dict[str, object]]) -> str: ...
+def assemble(all_stickers: dict[str, list[np.ndarray]], palette: dict[str, np.ndarray]) -> str: 
+    """Assemble the predicted cube state string."""
+    state_str = ""
+    for face in config.FACES:
+        stickers = all_stickers[face]
+        labels = classify.classify_anchors(stickers, palette)
+        state_str += "".join(labels)
+    return state_str
+
 
 if __name__ == "__main__":
    pass

@@ -23,6 +23,6 @@ CELL_CENTRE_FRAC: float = 0.60
 
 # Detection thresholds
 BORDER_FRAC: float = 0.03
-BG_DIST_THRESHOLD: float = 35.0
+BG_DIST_THRESHOLD: float = 30.0
 MIN_AREA_FRAC: float = 0.30
 MAX_AREA_FRAC: float = 0.98
