@@ -149,24 +149,31 @@ def _earliest_capture(photos: Sequence[Path]) -> str:
     return earliest.isoformat()
 
 
-def pending_states(session_id: str, labels_path: Path = LABELS_CSV) -> list[str]:
-    """State ids for *session_id* still at ``pending_photos``, in plan shoot order.
+def pending_states(
+    session_id: str, labels_path: Path = LABELS_CSV, *, plan: bool = True
+) -> list[str]:
+    """State ids for *session_id* still at ``pending_photos``.
 
-    Raises ``ValueError`` if a state in the session is missing from the plan.
+    With *plan* true, ids are checked against the frozen plan and sorted by
+    shoot order. With *plan* false, the plan is not read and ids sort naturally.
     """
     rows = dataio.read_rows(labels_path, config.LABEL_COLUMNS)
-    plan = {row["state_id"]: row for row in plan_dataset.read_plan()}
     pending = [
         row
         for row in rows
         if row["session_id"] == session_id and row["status"] == config.Status.PENDING_PHOTOS
     ]
-    unknown = [row["state_id"] for row in pending if row["state_id"] not in plan]
-    if unknown:
-        raise ValueError(f"not in the frozen plan: {', '.join(sorted(unknown))}")
+    if plan:
+        plan_rows = {row["state_id"]: row for row in plan_dataset.read_plan()}
+        unknown = [row["state_id"] for row in pending if row["state_id"] not in plan_rows]
+        if unknown:
+            raise ValueError(f"not in the frozen plan: {', '.join(sorted(unknown))}")
+        return [
+            row["state_id"]
+            for row in sorted(pending, key=lambda row: int(plan_rows[row["state_id"]]["shoot_order"]))
+        ]
     return [
-        row["state_id"]
-        for row in sorted(pending, key=lambda row: int(plan[row["state_id"]]["shoot_order"]))
+        row["state_id"] for row in sorted(pending, key=lambda row: config.parse_state_id(row["state_id"]))
     ]
 
 
@@ -178,6 +185,7 @@ def build_plan(
     order: str = "auto",
     max_gap_s: float | None = None,
     state_ids: Sequence[str] | None = None,
+    plan: bool = True,
 ) -> IngestPlan:
     """Work out the photo-to-state mapping without touching any file.
 
@@ -192,7 +200,11 @@ def build_plan(
     """
     if order not in ("auto", "exif", "mtime", "name"):
         raise ValueError(f"unknown photo order: {order!r}")
-    ids = list(state_ids) if state_ids is not None else pending_states(session_id, labels_path)
+    ids = (
+        list(state_ids)
+        if state_ids is not None
+        else pending_states(session_id, labels_path, plan=plan)
+    )
     labels = {
         row["state_id"]: row
         for row in dataio.read_rows(labels_path, config.LABEL_COLUMNS)
@@ -386,6 +398,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--inbox", type=Path, default=INBOX_DIR, help="inbox root")
     parser.add_argument("--labels-path", type=Path, default=LABELS_CSV, help="labels file")
+    parser.add_argument(
+        "--no-plan",
+        action="store_true",
+        help="accept state ids outside plan.csv when discovering pending states",
+    )
     return parser.parse_args(argv)
 
 
@@ -400,6 +417,7 @@ def run(args: argparse.Namespace) -> int:
             order=args.order,
             max_gap_s=args.time_gap,
             state_ids=explicit,
+            plan=not args.no_plan,
         )
     except (OSError, ValueError, dataio.DataIOError) as error:
         print(f"error: {error}")

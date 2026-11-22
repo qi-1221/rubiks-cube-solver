@@ -126,3 +126,87 @@ def test_a_pasted_scramble_requires_a_source(tmp_path):
         ["s001", "--scramble", SCRAMBLE, "--labels-path", str(tmp_path / "labels.csv")]
     )
     assert enter_state.run(args) == 1
+
+
+def test_record_pending_in_free_mode_uses_declared_conditions(tmp_path):
+    labels = tmp_path / "labels.csv"
+    assert (
+        enter_state.record_pending(
+            "s061",
+            scramble=SCRAMBLE,
+            state=STATE,
+            source=ScrambleSource.CSTIMER,
+            session_id="2026-11-22-debug",
+            cube_id="c1",
+            lighting="normal lighting",
+            background="yellow",
+            plan=False,
+            labels_path=labels,
+        )
+        == "inserted"
+    )
+    row = dataio.read_rows(labels, LABEL_COLUMNS)[0]
+    assert row["lighting"] == "normal lighting"
+    assert row["background"] == "yellow"
+    assert row["split"] == ""
+    assert row["status"] == config.Status.PENDING_PHOTOS
+
+
+def test_record_pending_in_free_mode_refuses_an_existing_label(tmp_path):
+    labels = tmp_path / "labels.csv"
+    options = dict(
+        scramble=SCRAMBLE,
+        state=STATE,
+        source=ScrambleSource.CSTIMER,
+        session_id="debug",
+        cube_id="c1",
+        lighting="normal lighting",
+        plan=False,
+        labels_path=labels,
+    )
+    enter_state.record_pending("s061", **options)
+    with pytest.raises(ValueError, match="refusing to overwrite"):
+        enter_state.record_pending("s061", **options)
+
+
+def test_free_mode_cli_accepts_declared_conditions(tmp_path):
+    labels = tmp_path / "labels.csv"
+    args = enter_state.parse_args(
+        [
+            "s061",
+            "--scramble",
+            SCRAMBLE,
+            "--source",
+            "cstimer",
+            "--no-plan",
+            "--lighting",
+            "warm lamp",
+            "--background",
+            "dark cloth",
+            "--session",
+            "debug",
+            "--labels-path",
+            str(labels),
+        ]
+    )
+    assert enter_state.run(args) == 0
+    row = dataio.read_rows(labels, LABEL_COLUMNS)[0]
+    assert row["lighting"] == "warm lamp"
+    assert row["background"] == "dark cloth"
+    assert row["split"] == ""
+
+
+def test_free_mode_requires_declared_lighting(tmp_path):
+    args = enter_state.parse_args(
+        [
+            "s061",
+            "--scramble",
+            SCRAMBLE,
+            "--source",
+            "cstimer",
+            "--no-plan",
+            "--labels-path",
+            str(tmp_path / "labels.csv"),
+        ]
+    )
+    assert enter_state.run(args) == 1
