@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+from sklearn.cluster import KMeans
 
 
 # Palette lookup
@@ -23,5 +24,13 @@ def nearest(patch: np.ndarray, palette: dict[str, np.ndarray]) -> str:
 def classify_anchors(stickers: list[np.ndarray], palette: dict[str, np.ndarray]) -> list[str]:
     return [nearest(sticker, palette) for sticker in stickers]
 
-def classify_kmeans(stickers: list[np.ndarray], palette: dict[str, np.ndarray]) -> list[str]: ...
+def classify_kmeans(stickers: list[np.ndarray], palette: dict[str, np.ndarray]) -> list[str]:
+    """Classify stickers using KMeans clustering with the palette as initial centroids."""
+    initial_centroids = np.array(list(palette.values()))
+    kmeans = KMeans(n_clusters=6, init=initial_centroids, n_init=1)
+    kmeans.fit(stickers)
+    labels = kmeans.labels_
+    face_labels = list(palette.keys())
+    return [face_labels[label] for label in labels]
+
 def classify_hungarian(stickers: list[np.ndarray], palette: dict[str, np.ndarray]) -> list[str]: ...

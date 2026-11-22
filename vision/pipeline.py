@@ -147,13 +147,19 @@ def sample_state(state: str) -> tuple[dict[str, list[np.ndarray]], dict[str, np.
     
 
 # Assembly
-def assemble(all_stickers: dict[str, list[np.ndarray]], palette: dict[str, np.ndarray]) -> str: 
+def assemble(all_stickers: dict[str, list[np.ndarray]], palette: dict[str, np.ndarray], classify_method: str = "anchors") -> str: 
     """Assemble the predicted cube state string."""
     state_str = ""
-    for face in config.FACES:
-        stickers = all_stickers[face]
+    #Flatten the sticker into a single list in Kociemba order: U, R, F, D, L, B
+    stickers = [sticker for face in config.FACES for sticker in all_stickers[face]]
+    #Classify the stickers using the specified method
+    if classify_method == "anchors":
         labels = classify.classify_anchors(stickers, palette)
-        state_str += "".join(labels)
+    elif classify_method == "kmeans":
+        labels = classify.classify_kmeans(stickers, palette)
+    else:
+        raise ValueError(f"Unknown classification method: {classify_method}")
+    state_str = "".join(labels)
     return state_str
 
 
