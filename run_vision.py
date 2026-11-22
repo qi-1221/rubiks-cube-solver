@@ -18,8 +18,7 @@ def main() -> int:
     sample_dir.mkdir(parents=True, exist_ok=True)
 
     face_stickers, centre_palette = sample_state(state)
-    state_str = assemble(face_stickers, centre_palette)
-
+    state_str = assemble(face_stickers, centre_palette, classify_method="hungarian")
     # Save one contact sheet per face
     for face in config.FACES:
         sheet_path = sample_dir / f"{face}_contact.png"
