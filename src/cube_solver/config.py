@@ -1,12 +1,12 @@
 """Shared configuration: filesystem layout, CSV schemas and the colour scheme.
 
 Every dataset script reads its paths, column order, plan size and enumerations
-from this module, so each schema is declared exactly once. Nothing here
-performs I/O and importing it has no side effects.
+from this module, so each schema lives in one place. This module performs no I/O
+and has no import side effects.
 
 Convention for every module in this package: module scope may import only the
-standard library and ``cube_solver``. Pillow, the only third-party dependency
-used here, is imported inside the function that reads EXIF timestamps.
+standard library and ``cube_solver``. The function that reads EXIF timestamps
+imports Pillow inside its body.
 """
 
 from __future__ import annotations
@@ -41,9 +41,9 @@ PHOTOS_PER_STATE: Final = len(PHOTO_FILENAMES)
 # Cube colour scheme
 # ---------------------------------------------------------------------------
 
-#: Face letter -> colour name. Verify once against the physical cube and change
-#: here if it is not the standard white-U / green-F arrangement (some cubes use
-#: the Japanese scheme, where white is opposite blue).
+#: Face letter -> colour name. Verify once against the physical cube. Change this
+#: mapping if the cube does not use the standard white-U / green-F arrangement.
+#: Some cubes use the Japanese scheme, where white is opposite blue.
 COLOUR_NAME: Final[Mapping[str, str]] = MappingProxyType(
     {"U": "white", "R": "red", "F": "green", "D": "yellow", "L": "orange", "B": "blue"}
 )
@@ -204,17 +204,17 @@ def is_state_id(value: str) -> bool:
 
 
 def raw_dir(state_id: str) -> Path:
-    """``data/raw/<state_id>/`` — the six canonical photos for one state."""
+    """``data/raw/<state_id>/``: the six canonical photos for one state."""
     return DATA_DIR / "raw" / state_id
 
 
 def inbox_dir(state_id: str) -> Path:
-    """``data/inbox/<state_id>/`` — where one state's photos are dropped."""
+    """``data/inbox/<state_id>/``: where one state's photos are dropped."""
     return DATA_DIR / "inbox" / state_id
 
 
 def inbox_session_dir(session_id: str) -> Path:
-    """``data/inbox/<session_id>/`` — a bulk dump, grouped by capture time."""
+    """``data/inbox/<session_id>/``: a bulk dump, grouped by capture time."""
     return DATA_DIR / "inbox" / session_id
 
 

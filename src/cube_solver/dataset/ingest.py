@@ -5,27 +5,27 @@
     # 2. do it
     uv run python -m cube_solver.dataset.ingest 2026-11-16-a --confirm
 
-Two input layouts are accepted, and the first is preferred when it exists:
+The script accepts two input layouts and prefers the first when it exists:
 
 ``data/inbox/<state_id>/``
-    One folder per state. The folder name is the join key, so a photo cannot be
-    assigned to the wrong state by this script.
+    One folder per state. The folder name is the join key, so this script cannot
+    assign a photo to the wrong state.
 
 ``data/inbox/<session_id>/``
-    One bulk dump, grouped by capture time. This is what a phone makes easy.
-    A missing photo shifts every later group, and the photos themselves cannot
-    reveal that: check the dry-run mapping against the phone before confirming.
+    One bulk dump, grouped by capture time. A phone produces this layout.
+    A missing photo shifts every later group, and the photos cannot reveal that.
+    Check the dry-run mapping against the phone before confirming.
 
 The script reads no pixels and renders no images. It checks counts, refuses to
 overwrite an existing state directory, copies photos under canonical names,
-hashes them, and advances the label to ``ingested``. Scramble and sticker
-labels are owned by ``enter_state`` and are never changed here.
+hashes them, and advances the label to ``ingested``. ``enter_state`` owns
+scramble and sticker labels; ingest does not change them.
 
-Order of operations per state, all or nothing:
+For each state, ingest completes every step or writes nothing:
 
-1. exactly ``PHOTOS_PER_STATE`` photos, or refuse the whole batch;
-2. refuse to touch a state directory that already exists;
-3. ``dataio.copy_photo`` under the canonical ``1_U.jpg`` .. ``6_B.jpg`` names;
+1. require ``PHOTOS_PER_STATE`` photos, or refuse the whole batch;
+2. refuse to touch a state directory that exists;
+3. copy photos with ``dataio.copy_photo`` to ``1_U.jpg`` .. ``6_B.jpg``;
 4. record ``n_photos``, ``photo_sha``, ``captured_at`` and ``status=ingested``.
 """
 
@@ -51,7 +51,7 @@ class PhotoGroup:
 
     state_id: str
     photos: tuple[Path, ...]
-    #: ``"exif"``, ``"mtime"`` or ``"name"`` — which clock ordered these.
+    #: ``"exif"``, ``"mtime"`` or ``"name"``: which clock ordered these.
     time_source: str
     #: Copied from the label so :func:`format_plan` needs no second CSV read.
     lighting: str = ""
@@ -71,7 +71,7 @@ class IngestPlan:
     def acceptable(self) -> bool:
         """True if no blocker was found.
 
-        Warnings make an ordering choice visible; only blockers stop the batch.
+        Warnings show an ordering choice. Only blockers stop the batch.
         """
         return not self.blockers
 
@@ -192,11 +192,9 @@ def build_plan(
     * If ``inbox/<state_id>/`` folders exist, use them and ignore the clock.
     * Otherwise group ``inbox/<session_id>/`` by capture time and zip the groups
       with *state_ids* (or :func:`pending_states`, in shoot order).
-    * Report — as a blocker, not an exception — when the group count does not
-      equal the number of expected states, when any group is not exactly
-      ``PHOTOS_PER_STATE`` long, or when its output directory already exists.
-      Reporting rather than raising lets ``--dry-run`` show a whole broken
-      batch at once.
+    * Report blockers, not exceptions, when the group count differs from the
+      expected state count, when any group has the wrong length, or when its
+      output directory exists. ``--dry-run`` can then show the whole broken batch.
     """
     if order not in ("auto", "exif", "mtime", "name"):
         raise ValueError(f"unknown photo order: {order!r}")
@@ -315,9 +313,9 @@ def execute(
 ) -> list[str]:
     """Apply *plan*. Returns one human-readable line per action taken.
 
-    With ``dry_run`` nothing is written, least of all to ``labels.csv``. On any
-    failure mid-batch the already-copied states keep ``status=ingested``, so a
-    rerun skips them instead of redoing work.
+    With ``dry_run`` this function writes nothing, including ``labels.csv``. If
+    the batch fails after copying some states, those states keep ``status=ingested``.
+    A rerun skips them.
     """
     actions: list[str] = []
     if dry_run:

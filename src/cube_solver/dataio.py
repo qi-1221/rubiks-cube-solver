@@ -1,18 +1,17 @@
 """CSV and photo-file IO for the dataset.
 
-Everything that touches a file on disk lives here, so the scripts above stay
-about decisions rather than about ``csv`` and ``os.replace``.
+This module owns disk access, so dataset scripts handle decisions instead of
+``csv`` and ``os.replace``.
 
-Two rules that the rest of the pipeline relies on:
+Two rules for the rest of the pipeline:
 
-* **Writes are atomic.** A row is written to a temporary file in the same
-  directory and moved into place with ``os.replace``, so an interrupted run
-  leaves either the old file or the new one, never half of each.
-* **Reads validate.** Every row is checked against the declared column tuple
-  before it is returned; a schema drift surfaces as a named error at the
-  boundary rather than as a ``KeyError`` three modules later.
+* **Writes are atomic.** Write rows to a temporary file in the same directory
+  and move it into place with ``os.replace``. An interrupted run leaves the old
+  file or the new file.
+* **Reads validate.** Check every row against the declared column tuple before
+  returning it. A schema drift raises a named error at the boundary.
 
-Third-party imports (Pillow) are made inside the function that needs them.
+Import Pillow inside the function that needs it.
 """
 
 from __future__ import annotations
@@ -152,8 +151,8 @@ def validate_row(row: Mapping[str, str], columns: Sequence[str]) -> list[str]:
 
     Checks the key set, that every value is a ``str``, and that no value
     contains a newline (which would corrupt the file on the next read).
-    Semantic checks — enum membership, state legality — belong to the callers,
-    which know what the columns mean.
+    Callers handle semantic checks such as enum membership and state legality.
+    They know what the columns mean.
     """
     expected = tuple(columns)
     problems: list[str] = []
@@ -248,7 +247,7 @@ def photo_capture_time(path: Path) -> datetime | None:
 
 
 def capture_time_source(path: Path) -> str:
-    """``"exif"``, ``"mtime"`` or ``"missing"`` — which clock :func:`photo_capture_time` used."""
+    """``"exif"``, ``"mtime"`` or ``"missing"``: which clock :func:`photo_capture_time` used."""
     if exif_datetime(path) is not None:
         return "exif"
     return "mtime" if path.exists() else "missing"

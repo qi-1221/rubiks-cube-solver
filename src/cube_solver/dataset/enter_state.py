@@ -7,18 +7,18 @@
     # 2. after the photos are uploaded: record what the physical checks found
     uv run python -m cube_solver.dataset.enter_state s007 --undo --undo-check ok
 
-The two invocations are deliberately separate. The cube must stay scrambled
-until its photos are safely off the phone: a blurred batch is only recoverable
-while the cube is still in the recorded state. The second invocation therefore
-warns if ``data/raw/<state_id>/`` does not hold ``PHOTOS_PER_STATE`` photos.
+Keep these invocations separate. Leave the cube scrambled until the photos are
+off the phone. You can recover a blurred batch only while the cube stays in the
+recorded state. The second invocation warns if ``data/raw/<state_id>/`` does not
+hold ``PHOTOS_PER_STATE`` photos.
 
 ``undo_check`` applies the inverse scramble. ``solveback`` executes the answer
-from Kociemba's solver. Both are recorded as metadata for validation outside
-this toolchain; this module never marks a state ``verified``.
+from Kociemba's solver. The module records both as metadata for validation outside
+this toolchain. It never marks a state ``verified``.
 
-The state string is never typed by hand and never read off a photo. It is
-always ``cube.apply_moves(cube.SOLVED, scramble)``. Capture rules live in
-README §Conventions and are not repeated here.
+Do not type the state string by hand and do not read it off a photo.
+Use ``cube.apply_moves(cube.SOLVED, scramble)``. Capture rules live in README
+§Conventions.
 """
 
 from __future__ import annotations
@@ -48,13 +48,13 @@ MOVE_RE = re.compile(r"[URFDLB]['2]?")
 def parse_scramble(text: str) -> str:
     """Normalise a pasted scramble into single-space-separated moves.
 
-    Accepts the newlines and runs of spaces that csTimer's copy button emits,
-    and accepts ``U/U'/U2`` with or without spaces between them. Raises
-    ``ValueError`` naming the first invalid token, because a typo here becomes
-    a wrong label for 54 stickers.
+    Accepts the newlines and runs of spaces that csTimer's copy button emits.
+    Accepts ``U/U'/U2`` with or without spaces between them. Raises
+    ``ValueError`` naming the first invalid token. A typo here creates a wrong
+    label for 54 stickers.
 
-    Does not reorder or simplify the moves: the string is recorded verbatim
-    so it can be inverted exactly.
+    Does not reorder or simplify the moves. The caller records the string so the
+    inverse scramble stays exact.
     """
     compact = re.sub(r"\s+", "", text)
     tokens: list[str] = []
@@ -73,7 +73,7 @@ def parse_scramble(text: str) -> str:
 def state_from_scramble(scramble: str) -> str:
     """The 54-character ground truth: ``cube.apply_moves(cube.SOLVED, scramble)``.
 
-    Raises ``ValueError`` if the scramble is empty, which would silently record
+    Raises ``ValueError`` if the scramble is empty. An empty scramble would record
     a solved cube as a sample.
     """
     scramble = parse_scramble(scramble)

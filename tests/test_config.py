@@ -1,9 +1,8 @@
 """Tests for the dataset configuration.
 
-These are the only dataset tests that pass before any logic exists, so they
-have one job: pin the numbers and shapes that every script derives from
-``config``. A change to the plan arithmetic should fail here, not silently
-produce a different split in ``plan.csv``.
+These tests pin the numbers and shapes that every script derives from
+``config``. A change to plan arithmetic should fail here, not produce a
+different split in ``plan.csv``.
 """
 
 import pytest
@@ -50,7 +49,7 @@ def test_schemas_have_unique_columns():
 
 
 def test_the_label_schema_carries_the_upload_columns():
-    """The integrity columns exist, so they cannot be added retroactively."""
+    """Keep the integrity columns in the label schema."""
     for column in (
         "facelet_string",
         "scramble",
