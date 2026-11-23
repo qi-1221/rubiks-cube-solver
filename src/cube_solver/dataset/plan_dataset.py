@@ -2,27 +2,23 @@
 
     uv run python -m cube_solver.dataset.plan_dataset [--seed N] [--force] [--dry-run]
 
-The plan deliberately carries **no scrambles**. Scrambles are pasted from
-csTimer at entry time and recorded in ``labels.csv``, because the 54-character
-state must be computed by ``cube.py`` from the scramble rather than known in
-advance.
+The plan carries no scrambles. You paste scrambles from csTimer at entry time
+and record them in ``labels.csv``. ``cube.py`` computes the 54-character state
+from the scramble.
 
 Allocation, taken from ``config.py``:
 
 * 4 standard lightings x 12 states = 48 states, split 9 train / 3 test per
   lighting, so 36 train and 12 test;
-* 6 ``stress_glare`` states, held out of training and used only as the
-  lighting-generalisation stress set;
-* 6 ``spare`` rows, so a ruined state is replaced by editing that row instead
-  of regenerating a file whose split is already published.
+* 6 ``stress_glare`` states, held out of training for the lighting stress set;
+* 6 ``spare`` rows. Replace a ruined state by editing that row instead of
+  regenerating a file with a published split.
 
-The plan is frozen once written and committed. Re-running it without
-``--force`` fails on purpose: changing the split after any result has been
-reported makes that result unreproducible.
+The plan freezes once written and committed. Re-running without ``--force`` fails.
+Changing the split after you report a result makes that result unreproducible.
 
-Editing rules for the spare rows: change ``notes`` (and ``lighting`` if the
-replacement is shot under a different condition) and keep ``split``, so the
-allocation never drifts.
+Spare row edits: change ``notes`` (and ``lighting`` if the replacement uses a
+different condition) and keep ``split``.
 """
 
 from __future__ import annotations
@@ -53,17 +49,15 @@ from ..config import (
 def build_plan(*, seed: int | None = None) -> list[dict[str, str]]:
     """Build the frozen plan rows in ``PLAN_COLUMNS`` order.
 
-    * State ids are ``s001``..``s060`` in allocation order, not shooting order,
-      so a state keeps its id whatever sequence the sessions happen in.
-    * ``shoot_order`` is the index within its lighting block, 1-based. The order
-      of states inside a block is shuffled with *seed*; ``seed=None`` means a
-      fresh shuffle.
-    * Rows are grouped by lighting, because lighting is effectively fixed per
-      shooting session: the rig and the lamp stay put for a whole block. This
-      confound (session == lighting) is recorded rather than hidden, so the
-      analysis can check for a session effect within a lighting.
-    * Spare rows get ``split=spare`` and an empty ``lighting``; they inherit
-      whichever condition they replace.
+    * State ids run ``s001``..``s060`` in allocation order, not shooting order.
+      A state keeps its id across sessions.
+    * ``shoot_order`` is the 1-based index within a lighting block. *seed*
+      shuffles states inside a block; ``seed=None`` uses a fresh shuffle.
+    * Rows group by lighting. Each shooting session keeps one lighting setup.
+      The session and lighting confound stays visible so analysis can check for a
+      session effect within a lighting.
+    * Spare rows get ``split=spare`` and an empty ``lighting``. They take the
+      condition of the state they replace.
     """
     rows: list[dict[str, str]] = []
     rng = random.Random(seed)
