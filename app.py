@@ -16,7 +16,7 @@ from vision.draw import contact_sheet
 from vision.solve import StateError, validate_and_solve, validate_state, verify_solution
 
 TILE = 72
-CAMERA_WIDTH = 320
+CAMERA_WIDTH = 520
 OUTLINE = (24, 24, 27)
 ACCENT = ":material/arrow_forward:"
 
@@ -238,9 +238,10 @@ def _render_step(source: str, active: str) -> None:
 
     key = f"{source}_{active}_{st.session_state.attempt[active]}"
     if source == "camera":
-        uploaded = st.camera_input(
-            f"Capture the {colour} face", key=key, width=CAMERA_WIDTH, resolution="720p"
-        )
+        with st.container(horizontal_alignment="center"):
+            uploaded = st.camera_input(
+                f"Capture the {colour} face", key=key, width=CAMERA_WIDTH, resolution="720p"
+            )
     else:
         uploaded = st.file_uploader(
             f"Upload the {colour} face", type=("jpg", "jpeg", "png"), key=key
