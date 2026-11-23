@@ -29,7 +29,6 @@ MAX_AREA_FRAC: float = 0.98
 
 # Quad acceptance band for interactive capture
 MIN_QUAD_AREA_FRAC: float = 0.15
-MIN_QUAD_EDGE_RATIO: float = 0.80
 
 #: Colour anchors in sRGB, used only to name a captured centre sticker.
 #: The sampler works in Lab, so these are converted at use time.
