@@ -129,47 +129,6 @@ def _render_direction(faces: dict[str, FaceCapture | None], active: str) -> None
             st.markdown(hint)
 
 
-def _camera_css(key: str) -> str:
-    """Return CSS that squares the keyed camera widget and puts one grid on it.
-
-    CSS is needed because ``st.camera_input`` has no aspect-ratio option. The
-    keyed ``.st-key-`` class scopes the rules to this widget; the video's own
-    parent is selected structurally so the grid cannot drift from the preview.
-    """
-    grid = (
-        "repeating-linear-gradient(to right,rgba(255,255,255,.85) 0 2px,"
-        "transparent 2px calc(100% / 3)),"
-        "repeating-linear-gradient(to bottom,rgba(255,255,255,.85) 0 2px,"
-        "transparent 2px calc(100% / 3))"
-    )
-    return f"""
-<style>
-.st-key-{key} {{ max-width: {CAMERA_WIDTH}px; }}
-.st-key-{key} div:has(> video) {{
-  position: relative !important;
-  width: {CAMERA_WIDTH}px !important;
-  height: {CAMERA_WIDTH}px !important;
-  margin: 0 auto;
-  overflow: hidden;
-}}
-.st-key-{key} video {{
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-}}
-.st-key-{key} div:has(> video)::after {{
-  content: "";
-  position: absolute;
-  inset: 12%;
-  z-index: 3;
-  pointer-events: none;
-  border: 2px solid rgba(255,255,255,.85);
-  background-image: {grid};
-}}
-</style>
-"""
-
-
 def _init_state() -> None:
     if "faces" not in st.session_state:
         st.session_state.faces = {face: None for face in config.FACES}
@@ -279,7 +238,6 @@ def _render_step(source: str, active: str) -> None:
 
     key = f"{source}_{active}_{st.session_state.attempt[active]}"
     if source == "camera":
-        st.html(_camera_css(key))
         uploaded = st.camera_input(
             f"Capture the {colour} face", key=key, width=CAMERA_WIDTH, resolution="720p"
         )
