@@ -72,6 +72,28 @@ def order_quad(points: np.ndarray) -> np.ndarray:
     rect[1] = points[np.argmin(diff)]  # top-right
     rect[3] = points[np.argmax(diff)]  # bottom-left
     return rect
+def quad_quality(quad: np.ndarray, image_shape: tuple[int, ...]) -> tuple[float, float]:
+    """Return the quad area fraction and its shortest-to-longest edge ratio."""
+    points = np.asarray(quad, dtype=np.float32).reshape(4, 2)
+    height, width = image_shape[0], image_shape[1]
+    area_fraction = float(cv2.contourArea(points)) / float(height * width)
+    edges = [
+        float(np.linalg.norm(points[(index + 1) % 4] - points[index]))
+        for index in range(4)
+    ]
+    longest = max(edges)
+    edge_ratio = min(edges) / longest if longest > 0.0 else 0.0
+    return area_fraction, edge_ratio
+
+
+def is_acceptable_quality(area_fraction: float, edge_ratio: float) -> bool:
+    """True when a quad is large enough and square enough to sample."""
+    return (
+        area_fraction >= config.MIN_QUAD_AREA_FRAC
+        and edge_ratio >= config.MIN_QUAD_EDGE_RATIO
+    )
+
+
 def detect_face(image: np.ndarray) -> np.ndarray | None: 
     """Detect the face of the cube in the image and return its quadrilateral corners."""
     lab = to_lab_float(image)
@@ -81,6 +103,8 @@ def detect_face(image: np.ndarray) -> np.ndarray | None:
     if contour is None:
         return None
     quad = quad_from_contour(contour)
+    if quad is None:
+        return None
     ordered_quad = order_quad(quad)
     return ordered_quad
 def warp_face(image: np.ndarray, quad: np.ndarray) -> np.ndarray: 
