@@ -137,50 +137,36 @@ def _orientation_html(face: str) -> str:
     )
 
 
-def _camera_guide_html(face: str) -> str:
-    """Return a square framing panel showing the top colour and a 3x3 grid."""
-    top = config.FACE_GUIDE[face]["above"]
-    grid = (
-        "repeating-linear-gradient(to right, rgba(255,255,255,.75) 0 2px, "
-        "transparent 2px calc(100% / 3)),"
-        "repeating-linear-gradient(to bottom, rgba(255,255,255,.75) 0 2px, "
-        "transparent 2px calc(100% / 3))"
-    )
-    return (
-        f'<div style="position:relative;width:{GUIDE_SIZE}px;height:{GUIDE_SIZE}px;'
-        f'background:rgba(30,30,30,.82);border:2px solid rgba(120,120,120,.55);'
-        f'border-radius:8px;overflow:hidden;margin:4px 0 8px">'
-        f'<div style="position:absolute;inset:0;background-image:{grid}"></div>'
-        f'<div style="position:absolute;top:0;left:0;right:0;height:34px;'
-        f'background:{_anchor_hex(top)};color:{_text_on(top)};display:flex;'
-        f'align-items:center;justify-content:center;font-size:13px;font-weight:700">'
-        f'TOP: {COLOUR_NAME[top].upper()}</div>'
-        f'<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);'
-        f'color:rgba(255,255,255,.85);font-size:12px">centre here</div>'
-        f"</div>"
-    )
+GRID_LINES = (
+    "repeating-linear-gradient(to right,rgba(255,255,255,.8) 0 2px,"
+    "transparent 2px calc(100% / 3)),"
+    "repeating-linear-gradient(to bottom,rgba(255,255,255,.8) 0 2px,"
+    "transparent 2px calc(100% / 3))"
+)
 
 
 def _inject_camera_css() -> None:
-    """Make the browser camera preview square and overlay a 3x3 grid.
+    """Make the camera preview square and put a 3x3 grid on the video itself.
 
-    Streamlit owns the widget markup, so these selectors are best effort. The
-    static guide from `_camera_guide_html` remains if a selector changes.
+    Streamlit 1.67 renders the <video> inside
+    [data-testid="stCameraInputWebcamStyledBox"]. Anchoring the overlay to that
+    element (not the outer widget, which also holds the label and button) keeps
+    the grid aligned with what is displayed. The captured photo is taken from
+    the video's native frame, so the grid is a placement guide only.
     """
     st.markdown(
         "<style>"
-        f"[data-testid='stCameraInput']{{position:relative;width:{GUIDE_SIZE}px;}}"
-        "[data-testid='stCameraInput'] video,"
-        "[data-testid='stCameraInput'] img{"
-        f"width:{GUIDE_SIZE}px!important;height:{GUIDE_SIZE}px!important;object-fit:cover;}}"
-        "[data-testid='stCameraInput']::before{content:'';position:absolute;"
-        "left:0;top:2.4rem;"
-        f"width:{GUIDE_SIZE}px;height:{GUIDE_SIZE}px;"
-        "pointer-events:none;z-index:2;background-image:"
-        "repeating-linear-gradient(to right,rgba(255,255,255,.7) 0 2px,"
-        "transparent 2px calc(100% / 3)),"
-        "repeating-linear-gradient(to bottom,rgba(255,255,255,.7) 0 2px,"
-        "transparent 2px calc(100% / 3));}"
+        f"[data-testid='stCameraInput']{{max-width:{GUIDE_SIZE}px;}}"
+        "[data-testid='stCameraInputWebcamStyledBox']{"
+        "position:relative!important;"
+        f"width:{GUIDE_SIZE}px!important;height:{GUIDE_SIZE}px!important;"
+        "margin:0 auto;overflow:hidden;}"
+        "[data-testid='stCameraInputWebcamStyledBox'] video{"
+        "width:100%!important;height:100%!important;object-fit:cover!important;}"
+        "[data-testid='stCameraInputWebcamStyledBox']::after{"
+        "content:'';position:absolute;inset:12%;pointer-events:none;z-index:3;"
+        "border:2px solid rgba(255,255,255,.8);"
+        f"background-image:{GRID_LINES};}}"
         "</style>",
         unsafe_allow_html=True,
     )
@@ -320,7 +306,9 @@ def _render_step(source: str, active: str) -> None:
     guide = config.FACE_GUIDE[active]
     step = config.FACES.index(active) + 1
     st.markdown(f"#### Step {step} of {len(config.FACES)} · {colour} face ({active})")
-    st.caption(f"Top of the frame: {COLOUR_NAME[guide['above']].upper()}")
+    st.caption(
+        f"Fit the cube inside the grid with {COLOUR_NAME[guide['above']].upper()} at the top."
+    )
 
     st.markdown(_orientation_html(active), unsafe_allow_html=True)
     st.caption(
@@ -333,7 +321,6 @@ def _render_step(source: str, active: str) -> None:
 
     key = f"{source}_{active}_{st.session_state.attempt[active]}"
     if source == "camera":
-        st.markdown(_camera_guide_html(active), unsafe_allow_html=True)
         uploaded = st.camera_input(f"Capture the {colour} face", key=key)
     else:
         uploaded = st.file_uploader(
