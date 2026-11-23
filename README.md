@@ -4,7 +4,7 @@ You record cube states and collect six-photo sets for a Rubik's cube solver. The
 
 You compute each 54-sticker label with `cube.apply_moves(cube.SOLVED, scramble)`. You validate photos, extract faces, and generate `net.png` with your own tools.
 
-You committed the split in `data/plan.csv`. Do not regenerate that file.
+Photos are uploaded as-is. If you upload valid photos again for the same state, ingest replaces the canonical photos and updates photo metadata and conditions.
 
 ## Setup
 
@@ -41,9 +41,9 @@ uv run python -m cube_solver.dataset.ingest 2026-11-20-a --confirm
 uv run python -m cube_solver.dataset.enter_state s001 --undo --undo-check ok --solveback ok
 ```
 
-Use one folder per state. You use the folder name as the state id. You can dump photos into `data/inbox/<session_id>/`. Ingest groups them by capture time with a 120-second gap and maps each group to the next pending state in plan shoot order. In a bulk dump, one missing photo shifts the groups that follow. Read the dry-run mapping against the photos on your phone before you confirm.
+Use one folder per state. You use the folder name as the state id. You can also dump photos into `data/inbox/<session_id>/` and pass `--state-ids` in capture order. In a bulk dump, one missing photo shifts the groups that follow. Read the dry-run mapping against the photos on your phone before you confirm.
 
-Ingest checks the photo count and output directory before it copies files. It also checks each state label. It refuses to overwrite photos and leaves scramble and sticker labels unchanged. Leave `rotation_ok` blank; this toolchain has no step that sets it.
+Ingest checks the photo count and label before it copies files. For a valid same-state re-upload, it replaces canonical photos and updates photo metadata and any provided conditions. It leaves scramble and sticker labels unchanged. Leave `rotation_ok` blank; this toolchain has no step that sets it.
 
 You validate photos outside this repo. Generate `net.png` with your own tools. The upload commands do not write or require that file.
 
@@ -169,8 +169,7 @@ Use external tools to check photo quality and cube validity.
 
 | Path | What you do with it |
 |---|---|
-| `data/plan.csv` | You committed the allocation of state id, lighting, split, and shoot order. Do not regenerate it. |
-| `data/labels.csv` | One row per state with the scramble, derived facelet string, photo hash, capture time, and check results. |
+| `data/labels.csv` | One row per state with the scramble, derived facelet string, lighting, photo hash, capture time, and check results. |
 | `data/inbox/` | Phone dumps waiting for ingest. Git ignores this directory. |
 | `data/raw/` | Canonical six-photo folders. Git ignores this directory. |
 
@@ -180,7 +179,7 @@ Use external tools to check photo quality and cube validity.
 src/cube_solver/cube.py       virtual cube and move tables
 src/cube_solver/config.py     paths, schemas and enumerations
 src/cube_solver/dataio.py     CSV, EXIF ordering, grouping, hashing and copies
-src/cube_solver/dataset/      plan, state entry and ingest CLIs
+src/cube_solver/dataset/      state entry and ingest CLIs
 tests/                        pytest acceptance tests
 ```
 
