@@ -2,7 +2,6 @@
 
 Run every entry point as a module so imports resolve without path hacks::
 
-    uv run python -m cube_solver.dataset.plan_dataset
     uv run python -m cube_solver.dataset.enter_state s007
     uv run python -m cube_solver.dataset.ingest 2026-11-16-a --dry-run
 

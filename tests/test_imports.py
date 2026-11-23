@@ -27,7 +27,6 @@ LIBRARY_MODULES = [
 
 #: Modules that are run as ``python -m ...`` and must support ``--help``.
 CLI_MODULES = [
-    "cube_solver.dataset.plan_dataset",
     "cube_solver.dataset.enter_state",
     "cube_solver.dataset.ingest",
 ]

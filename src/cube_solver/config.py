@@ -1,8 +1,8 @@
 """Shared configuration: filesystem layout, CSV schemas and the colour scheme.
 
-Every dataset script reads its paths, column order, plan size and enumerations
-from this module, so each schema lives in one place. This module performs no I/O
-and has no import side effects.
+Every dataset script reads its paths, column order and enumerations from this
+module, so each schema lives in one place. This module performs no I/O and has
+no import side effects.
 
 Convention for every module in this package: module scope may import only the
 standard library and ``cube_solver``. The function that reads EXIF timestamps
@@ -24,7 +24,6 @@ from .cube import FACES
 
 ROOT: Final = Path(__file__).resolve().parents[2]
 DATA_DIR: Final = ROOT / "data"
-PLAN_CSV: Final = DATA_DIR / "plan.csv"
 LABELS_CSV: Final = DATA_DIR / "labels.csv"
 INBOX_DIR: Final = DATA_DIR / "inbox"
 RAW_DIR: Final = DATA_DIR / "raw"
@@ -53,34 +52,14 @@ COLOUR_NAME: Final[Mapping[str, str]] = MappingProxyType(
 # ---------------------------------------------------------------------------
 
 
-class Split(StrEnum):
-    """Evaluation bucket a state belongs to, assigned in the frozen plan."""
-
-    TRAIN = "train"
-    TEST = "test"
-    STRESS = "stress"
-    SPARE = "spare"
-
-
 class Lighting(StrEnum):
-    """Lighting condition. ``STRESS_GLARE`` is held out from training entirely."""
+    """Lighting condition recorded with a state."""
 
     DAYLIGHT_WINDOW = "daylight_window"
     WARM_LAMP = "warm_lamp"
     COOL_OVERHEAD = "cool_overhead"
     DIM_SHADOW = "dim_shadow"
     STRESS_GLARE = "stress_glare"
-
-
-#: The four conditions the training and test splits are stratified over.
-STANDARD_LIGHTINGS: Final[tuple[Lighting, ...]] = (
-    Lighting.DAYLIGHT_WINDOW,
-    Lighting.WARM_LAMP,
-    Lighting.COOL_OVERHEAD,
-    Lighting.DIM_SHADOW,
-)
-
-ALL_LIGHTINGS: Final[tuple[Lighting, ...]] = STANDARD_LIGHTINGS + (Lighting.STRESS_GLARE,)
 
 
 class Status(StrEnum):
@@ -109,26 +88,6 @@ class ScrambleSource(StrEnum):
     GENERATED = "generated"
 
 
-# ---------------------------------------------------------------------------
-# Plan size
-#
-# 4 standard lightings x 12 states = 48, split 9 train / 3 test per lighting,
-# giving 36 train and 12 test. Plus 6 stress (glare) states = 54 usable, plus
-# 6 spare rows so a ruined state can be replaced without unfreezing the plan.
-# ---------------------------------------------------------------------------
-
-STATES_PER_LIGHTING: Final = 12
-TRAIN_PER_LIGHTING: Final = 9
-TEST_PER_LIGHTING: Final = 3
-STRESS_STATES: Final = 6
-SPARE_STATES: Final = 6
-
-ACTIVE_STATES: Final = STATES_PER_LIGHTING * len(STANDARD_LIGHTINGS) + STRESS_STATES
-PLAN_SIZE: Final = ACTIVE_STATES + SPARE_STATES
-
-#: Training sizes used for the learning curve, in states.
-LEARNING_CURVE_SIZES: Final[tuple[int, ...]] = (12, 24, 36)
-
 STATE_ID_PREFIX: Final = "s"
 STATE_ID_WIDTH: Final = 3
 STATE_ID_EXAMPLE: Final = "s001"
@@ -136,16 +95,6 @@ STATE_ID_EXAMPLE: Final = "s001"
 # ---------------------------------------------------------------------------
 # CSV schemas
 # ---------------------------------------------------------------------------
-
-#: Frozen schedule, written once by plan_dataset.py. Scrambles are NOT here:
-#: they are generated at entry time from csTimer and recorded in labels.csv.
-PLAN_COLUMNS: Final[tuple[str, ...]] = (
-    "state_id",
-    "lighting",
-    "split",
-    "shoot_order",
-    "notes",
-)
 
 #: Append/update record, one row per state. All 54 sticker labels are derived
 #: from ``facelet_string``; nothing here is ever read off a photo.
@@ -156,7 +105,6 @@ LABEL_COLUMNS: Final[tuple[str, ...]] = (
     "scramble_source",
     "cube_id",
     "lighting",
-    "split",
     "session_id",
     "captured_at",
     "n_photos",
@@ -191,7 +139,7 @@ def parse_state_id(state_id: str) -> int:
 
 
 def is_state_id(value: str) -> bool:
-    """True if *value* has the ``s001`` shape (does not check the plan)."""
+    """True if *value* has the ``s001`` shape."""
     if not isinstance(value, str) or len(value) != 1 + STATE_ID_WIDTH:
         return False
     digits = value[1:]
@@ -224,31 +172,20 @@ def photo_paths(state_id: str) -> tuple[Path, ...]:
 
 
 __all__ = [
-    "ACTIVE_STATES",
-    "ALL_LIGHTINGS",
     "COLOUR_NAME",
     "CheckResult",
     "DATA_DIR",
     "INBOX_DIR",
     "LABELS_CSV",
-    "LEARNING_CURVE_SIZES",
     "Lighting",
     "PHOTOS_PER_STATE",
     "PHOTO_FILENAMES",
-    "PLAN_COLUMNS",
-    "PLAN_CSV",
-    "PLAN_SIZE",
     "RAW_DIR",
     "ROOT",
     "ScrambleSource",
-    "Split",
-    "STANDARD_LIGHTINGS",
     "STATE_ID_EXAMPLE",
     "STATE_TXT_FILENAME",
-    "STATES_PER_LIGHTING",
     "Status",
-    "TEST_PER_LIGHTING",
-    "TRAIN_PER_LIGHTING",
     "format_state_id",
     "inbox_dir",
     "inbox_session_dir",

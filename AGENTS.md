@@ -20,7 +20,7 @@
 - **EXIF orientation:** JPEGs in `data/raw/` use EXIF orientation tags for rotation; `cv2.imread` applies them automatically, while any `PIL.Image` code must call `ImageOps.exif_transpose()`.
 
 ## Data & ML Guardrails
-- **Treat `data/raw/` and `data/inbox/` as read-only:** Never overwrite, re-encode, or mutate ingested JPEGs (`1_U.jpg`–`6_B.jpg`).
-- **Preserve frozen records:** Never regenerate `data/plan.csv` or overwrite existing `state_id` rows in `data/labels.csv` (use `Status.DISCARDED` or `Status.NEEDS_REVIEW` instead).
-- **Zero data leakage:** Split and cross-validate strictly by `state_id` (`GroupKFold`), never by individual sticker patch. Keep `Lighting.STRESS_GLARE` (`Split.STRESS`) excluded from training folds.
+- **Protect raw photos:** Keep ingested JPEGs in `data/raw/<state_id>/` as canonical `1_U.jpg`–`6_B.jpg`. Replacing them is allowed only through the ingest workflow for a valid same-state re-upload, and `photo_sha`/metadata must be updated.
+- **Preserve label history:** Do not casually overwrite `state_id` rows in `data/labels.csv`. Use `Status.DISCARDED` or `Status.NEEDS_REVIEW` when a state is bad; use ingest/enter_state workflows for intentional updates.
+- **Zero data leakage:** When splitting or cross-validating, split by `state_id` (for example `GroupKFold`), never by individual sticker patch.
 - **Never commit raw data:** Keep `data/inbox/`, `data/raw/`, `data/qa/`, and future `data/vision/` artifacts gitignored.

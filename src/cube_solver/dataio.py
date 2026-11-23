@@ -347,6 +347,27 @@ def copy_photo(source: Path, destination: Path) -> None:
         raise
 
 
+def replace_photo(source: Path, destination: Path) -> None:
+    """Copy one photo over *destination*, preserving timestamps.
+
+    Writes to a temporary file in the destination directory and moves it into
+    place with ``os.replace``. Use this when intentionally updating an existing
+    photo and recording the new ``photo_sha``.
+    """
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary_name = tempfile.mkstemp(
+        dir=destination.parent, prefix=f".{destination.name}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(descriptor, "wb") as writer, source.open("rb") as reader:
+            shutil.copyfileobj(reader, writer)
+        shutil.copystat(source, temporary_name)
+        os.replace(temporary_name, destination)
+    except BaseException:
+        Path(temporary_name).unlink(missing_ok=True)
+        raise
+
+
 __all__ = [
     "CSV_ENCODING",
     "DataIOError",
@@ -361,6 +382,7 @@ __all__ = [
     "group_photos",
     "photo_capture_time",
     "read_rows",
+    "replace_photo",
     "sha256_of_file",
     "sha256_of_files",
     "sort_photos",

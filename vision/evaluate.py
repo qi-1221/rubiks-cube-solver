@@ -16,7 +16,6 @@ from vision.pipeline import sample_state, assemble
 __all__ = (
     "evaluate_state",
     "load_labels",
-    "load_splits",
     "main",
     "parse_args",
     "select_states",
@@ -28,11 +27,6 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", action="append", default=[], metavar="STATE_ID")
-    parser.add_argument(
-        "--split",
-        choices=[item.value for item in solver_config.Split],
-        default=None,
-    )
     parser.add_argument(
         "--method",
         choices=("anchors", "kmeans", "hungarian"),
@@ -52,30 +46,18 @@ def load_labels() -> dict[str, str]:
         }
 
 
-def load_splits() -> dict[str, str]:
-    """Return state_id -> split from the frozen plan."""
-    with solver_config.PLAN_CSV.open(newline="", encoding="utf-8") as handle:
-        return {row["state_id"]: row["split"] for row in csv.DictReader(handle)}
-
-
 def select_states(
     labels: Mapping[str, str],
-    splits: Mapping[str, str],
     *,
     state_ids: Sequence[str],
-    split: str | None,
 ) -> list[str]:
-    """Resolve explicit state ids or a split filter into a sorted list."""
+    """Resolve explicit state ids or all labeled states into a sorted list."""
     if state_ids:
         missing = [state_id for state_id in state_ids if state_id not in labels]
         if missing:
             raise ValueError(f"unknown state ids: {', '.join(missing)}")
         return list(state_ids)
-    return sorted(
-        state_id
-        for state_id in labels
-        if split is None or splits.get(state_id) == split
-    )
+    return sorted(labels)
 
 
 def evaluate_state(state_id: str, expected: str, *, method: str) -> metrics.StateMetrics:
@@ -110,8 +92,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the scorer over the selected states."""
     args = parse_args(argv)
     labels = load_labels()
-    splits = load_splits()
-    states = select_states(labels, splits, state_ids=args.state, split=args.split)
+    states = select_states(labels, state_ids=args.state)
     if not states:
         raise ValueError("no states matched the selection")
     results = [
