@@ -86,12 +86,9 @@ def quad_quality(quad: np.ndarray, image_shape: tuple[int, ...]) -> tuple[float,
     return area_fraction, edge_ratio
 
 
-def is_acceptable_quality(area_fraction: float, edge_ratio: float) -> bool:
-    """True when a quad is large enough and square enough to sample."""
-    return (
-        area_fraction >= config.MIN_QUAD_AREA_FRAC
-        and edge_ratio >= config.MIN_QUAD_EDGE_RATIO
-    )
+def is_acceptable_quality(area_fraction: float) -> bool:
+    """True when a quad is large enough to sample."""
+    return area_fraction >= config.MIN_QUAD_AREA_FRAC
 
 
 def detect_face(image: np.ndarray) -> np.ndarray | None: 

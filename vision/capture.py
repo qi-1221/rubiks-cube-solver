@@ -127,15 +127,6 @@ def capture_face(data: bytes, face: str) -> FaceCapture:
             area_fraction=area_fraction,
             edge_ratio=edge_ratio,
         )
-    if edge_ratio < config.MIN_QUAD_EDGE_RATIO:
-        return _reject(
-            face,
-            digest,
-            f"face is not square on ({edge_ratio:.2f}); hold the cube flat to the camera",
-            image=image,
-            area_fraction=area_fraction,
-            edge_ratio=edge_ratio,
-        )
 
     warped = warp_face(image, quad)
     stickers = sample_face(warped)
