@@ -37,8 +37,7 @@ uv run python -m cube_solver.dataset.ingest 2026-11-20-a --dry-run
 # Copy the photos into data/raw/<state-id>/ and set status=ingested.
 uv run python -m cube_solver.dataset.ingest 2026-11-20-a --confirm
 
-# Record the physical checks after you undo and solve the cube.
-uv run python -m cube_solver.dataset.enter_state s001 --undo --undo-check ok --solveback ok
+
 ```
 
 Use one folder per state. You use the folder name as the state id. You can also dump photos into `data/inbox/<session_id>/` and pass `--state-ids` in capture order. In a bulk dump, one missing photo shifts the groups that follow. Read the dry-run mapping against the photos on your phone before you confirm.
@@ -169,7 +168,7 @@ Use external tools to check photo quality and cube validity.
 
 | Path | What you do with it |
 |---|---|
-| `data/labels.csv` | One row per state with the scramble, derived facelet string, lighting, photo hash, capture time, and check results. |
+| `data/labels.csv` | One row per state with the scramble, derived facelet string, lighting, photo hash, and capture time. |
 | `data/inbox/` | Phone dumps waiting for ingest. Git ignores this directory. |
 | `data/raw/` | Canonical six-photo folders. Git ignores this directory. |
 

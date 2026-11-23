@@ -72,14 +72,6 @@ class Status(StrEnum):
     DISCARDED = "discarded"
 
 
-class CheckResult(StrEnum):
-    """Outcome of a physical check. Shared by ``undo_check`` and ``solveback``."""
-
-    OK = "ok"
-    FAILED = "failed"
-    SKIPPED = "skipped"
-
-
 class ScrambleSource(StrEnum):
     """Where the scramble string came from. The state always comes from cube.py."""
 
@@ -111,8 +103,6 @@ LABEL_COLUMNS: Final[tuple[str, ...]] = (
     "photo_sha",
     "camera",
     "background",
-    "undo_check",
-    "solveback",
     "rotation_ok",
     "status",
     "notes",
@@ -173,7 +163,6 @@ def photo_paths(state_id: str) -> tuple[Path, ...]:
 
 __all__ = [
     "COLOUR_NAME",
-    "CheckResult",
     "DATA_DIR",
     "INBOX_DIR",
     "LABELS_CSV",
