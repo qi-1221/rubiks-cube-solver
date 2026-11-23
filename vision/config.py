@@ -26,3 +26,29 @@ BORDER_FRAC: float = 0.03
 BG_DIST_THRESHOLD: float = 30.0
 MIN_AREA_FRAC: float = 0.30
 MAX_AREA_FRAC: float = 0.98
+
+# Quad acceptance band for interactive capture
+MIN_QUAD_AREA_FRAC: float = 0.15
+MIN_QUAD_EDGE_RATIO: float = 0.80
+
+#: Colour anchors in sRGB, used only to name a captured centre sticker.
+#: The sampler works in Lab, so these are converted at use time.
+COLOUR_ANCHOR_RGB: dict[str, tuple[int, int, int]] = {
+    "white": (245, 245, 245),
+    "red": (200, 30, 40),
+    "green": (0, 155, 70),
+    "yellow": (250, 210, 30),
+    "orange": (240, 120, 20),
+    "blue": (0, 70, 170),
+}
+
+#: Neighbouring centres per face, from the README capture protocol. These set
+#: the orientation of each face, so the 3x3 read order matches Kociemba.
+FACE_GUIDE: dict[str, dict[str, str]] = {
+    "U": {"above": "B", "right": "R", "below": "F", "left": "L"},
+    "R": {"above": "U", "right": "B", "below": "D", "left": "F"},
+    "F": {"above": "U", "right": "R", "below": "D", "left": "L"},
+    "D": {"above": "F", "right": "R", "below": "B", "left": "L"},
+    "L": {"above": "U", "right": "F", "below": "D", "left": "B"},
+    "B": {"above": "U", "right": "F", "below": "D", "left": "R"},
+}
