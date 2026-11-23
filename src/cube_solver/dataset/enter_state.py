@@ -1,20 +1,10 @@
-"""Record one cube state, then close it with two physical checks.
+"""Record one cube state.
 
-    # 1. before shooting: paste the scramble and record the label
     uv run python -m cube_solver.dataset.enter_state s007 --scramble "R U R' U2 F"
     uv run python -m cube_solver.dataset.enter_state s007 --moves 20   # generated
 
-    # 2. after the photos are uploaded: record what the physical checks found
-    uv run python -m cube_solver.dataset.enter_state s007 --undo --undo-check ok
-
-Keep these invocations separate. Leave the cube scrambled until the photos are
-off the phone. You can recover a blurred batch only while the cube stays in the
-recorded state. The second invocation warns if ``data/raw/<state_id>/`` does not
-hold ``PHOTOS_PER_STATE`` photos.
-
-``undo_check`` applies the inverse scramble. ``solveback`` executes the answer
-from Kociemba's solver. The module records both as metadata for validation outside
-this toolchain. It never marks a state ``verified``.
+Leave the cube scrambled until the photos are off the phone. You can recover a
+blurred batch only while the cube stays in the recorded state.
 
 Do not type the state string by hand and do not read it off a photo.
 Use ``cube.apply_moves(cube.SOLVED, scramble)``. Capture rules live in README
@@ -33,8 +23,6 @@ from .. import config, cube, dataio
 from ..config import (
     LABELS_CSV,
     LABEL_COLUMNS,
-    PHOTOS_PER_STATE,
-    CheckResult,
     ScrambleSource,
     Status,
     is_state_id,
@@ -148,57 +136,11 @@ def record_pending(
     return dataio.upsert_row(labels_path, LABEL_COLUMNS, state_id, row)
 
 
-def existing_photo_count(state_id: str) -> int:
-    """How many of the six expected photos are present under ``data/raw/<state_id>/``."""
-    return sum(path.is_file() for path in config.photo_paths(state_id))
-
-
-def record_undo(
-    state_id: str,
-    *,
-    undo_check: CheckResult,
-    solveback: CheckResult,
-    notes: str = "",
-    labels_path: Path = LABELS_CSV,
-) -> None:
-    """Store the two physical check results.
-
-    A failed check sets ``status=needs_review``; a failed undo also adds a
-    reshoot reminder, because the scramble itself is in doubt. Otherwise the
-    status is left alone. This function never sets ``verified``: validation of
-    the uploaded photos happens outside this toolchain.
-    """
-    rows = dataio.read_rows(labels_path, LABEL_COLUMNS)
-    row = next((candidate for candidate in rows if candidate["state_id"] == state_id), None)
-    if row is None:
-        raise ValueError(f"{state_id} has no label in {labels_path}")
-
-    status = row["status"]
-    accumulated = row["notes"]
-    if notes:
-        accumulated = f"{accumulated}; {notes}" if accumulated else notes
-
-    if undo_check == CheckResult.FAILED:
-        status = Status.NEEDS_REVIEW.value
-        reminder = "reshoot: the scramble itself is in doubt"
-        accumulated = f"{accumulated}; {reminder}" if accumulated else reminder
-    elif solveback == CheckResult.FAILED:
-        status = Status.NEEDS_REVIEW.value
-
-    row.update(
-        undo_check=undo_check.value,
-        solveback=solveback.value,
-        notes=accumulated,
-        status=status,
-    )
-    dataio.upsert_row(labels_path, LABEL_COLUMNS, state_id, row)
-
-
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(
         prog="python -m cube_solver.dataset.enter_state",
-        description="Record the ground-truth state for one state, then close it with checks.",
+        description="Record the ground-truth state for one state.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("state_id", help="state id, e.g. s007")
@@ -231,25 +173,6 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--lighting", default="", help="lighting condition for this state")
     parser.add_argument("--notes", default="", help="free-text note for this state")
     parser.add_argument(
-        "--undo",
-        action="store_true",
-        help="second invocation: record the physical checks instead of creating the state",
-    )
-    parser.add_argument(
-        "--undo-check",
-        type=CheckResult,
-        choices=list(CheckResult),
-        default=CheckResult.SKIPPED,
-        help="result of applying the inverse scramble",
-    )
-    parser.add_argument(
-        "--solveback",
-        type=CheckResult,
-        choices=list(CheckResult),
-        default=CheckResult.SKIPPED,
-        help="result of executing kociemba.solve(recorded state)",
-    )
-    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="print the label that would be written, change nothing",
@@ -266,20 +189,6 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 def run(args: argparse.Namespace) -> int:
     """Execute one invocation. Returns a process exit code."""
     try:
-        if args.undo:
-            count = existing_photo_count(args.state_id)
-            if count < PHOTOS_PER_STATE:
-                print(f"warning: {args.state_id} has {count}/{PHOTOS_PER_STATE} photos")
-            record_undo(
-                args.state_id,
-                undo_check=args.undo_check,
-                solveback=args.solveback,
-                notes=args.notes,
-                labels_path=args.labels_path,
-            )
-            print(f"{args.state_id}: undo={args.undo_check} solveback={args.solveback}")
-            return 0
-
         if args.scramble is not None:
             if args.source is None:
                 raise ValueError("--source is required with --scramble")

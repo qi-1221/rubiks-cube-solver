@@ -3,7 +3,7 @@
 import pytest
 
 from cube_solver import config, cube, dataio
-from cube_solver.config import CheckResult, LABEL_COLUMNS, ScrambleSource
+from cube_solver.config import LABEL_COLUMNS, ScrambleSource
 from cube_solver.dataset import enter_state
 
 SCRAMBLE = "R U R' U'"
@@ -132,39 +132,6 @@ def test_record_pending_refuses_a_different_scramble_for_existing_state(tmp_path
             cube_id="c1",
             labels_path=labels,
         )
-
-
-def test_record_undo_decision_rule(tmp_path):
-    labels = tmp_path / "labels.csv"
-    enter_state.record_pending(
-        "s001",
-        scramble=SCRAMBLE,
-        state=STATE,
-        source=ScrambleSource.GENERATED,
-        session_id="s",
-        cube_id="c1",
-        labels_path=labels,
-    )
-    enter_state.record_undo(
-        "s001",
-        undo_check=CheckResult.OK,
-        solveback=CheckResult.OK,
-        labels_path=labels,
-    )
-    row = dataio.read_rows(labels, LABEL_COLUMNS)[0]
-    assert row["undo_check"] == "ok"
-    assert row["solveback"] == "ok"
-    assert row["status"] == config.Status.PENDING_PHOTOS
-
-    enter_state.record_undo(
-        "s001",
-        undo_check=CheckResult.FAILED,
-        solveback=CheckResult.SKIPPED,
-        labels_path=labels,
-    )
-    row = dataio.read_rows(labels, LABEL_COLUMNS)[0]
-    assert row["status"] == config.Status.NEEDS_REVIEW
-    assert "reshoot" in row["notes"]
 
 
 def test_dry_run_writes_no_label(tmp_path):
