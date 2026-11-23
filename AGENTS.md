@@ -5,6 +5,9 @@
 - **Run tests:** `uv run pytest -v`
 - **Dataset CLIs:** Located in `src/cube_solver/dataset/` (run via `uv run python -m cube_solver.dataset.<module>`).
 
+## Git
+- **No sign-off, no GPG signing:** Commit without `--signoff`, and never pass `-S` or `--gpg-sign`. Do not write `Signed-off-by:` trailers.
+
 ## Package & Dependency Rules
 - **`cube_solver` lazy imports:** Module scope inside `src/cube_solver/` may import **only** the Python standard library and sibling modules in `cube_solver`. Import third-party libraries inside function bodies so `uv run pytest` passes on a base `uv sync`.
 - **Future `vision` package:** Preprocessing and CV extraction will live in a top-level `vision/` package outside `cube_solver`, using standard top-level `numpy`, `cv2`, and `scipy` imports.
