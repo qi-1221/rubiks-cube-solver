@@ -5,6 +5,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
+from cube_solver.config import COLOUR_NAME
 from vision import config
 
 
@@ -49,6 +50,37 @@ def contact_sheet(stickers: list[np.ndarray]) -> np.ndarray:
         bgr = lab_to_bgr_uint8(lab)
         sheet[row * cell_size : (row + 1) * cell_size, col * cell_size : (col + 1) * cell_size] = bgr
     return sheet
+
+
+def labels_image(labels: str, *, cell_size: int = 24, gap: int = 2) -> np.ndarray:
+    """Return nine classified labels as solid BGR swatches, row-major.
+
+    Use this to show what the classifier decided, not what the camera saw.
+    ``gap`` draws a dark divider between cells so runs of one colour keep
+    their 3x3 shape.
+    """
+    expected = config.GRID * config.GRID
+    if len(labels) != expected:
+        raise ValueError(f"expected {expected} labels, got {len(labels)}")
+    if cell_size <= gap:
+        raise ValueError("cell_size must be larger than gap")
+    size = cell_size * config.GRID
+    image = np.zeros((size, size, 3), dtype=np.uint8)
+    for index, label in enumerate(labels):
+        if label not in COLOUR_NAME:
+            raise ValueError(f"unknown face label: {label!r}")
+        row, column = divmod(index, config.GRID)
+        bgr = np.array(config.COLOUR_ANCHOR_RGB[COLOUR_NAME[label]][::-1], dtype=np.uint8)
+        image[
+            row * cell_size : (row + 1) * cell_size,
+            column * cell_size : (column + 1) * cell_size,
+        ] = bgr
+    if gap > 0:
+        for boundary in range(1, config.GRID):
+            start = boundary * cell_size - gap // 2
+            image[start : start + gap, :] = 0
+            image[:, start : start + gap] = 0
+    return image
 
 
 def bgr_centre_sticker(centre_lab: np.ndarray) -> np.ndarray:
