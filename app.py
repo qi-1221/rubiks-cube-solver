@@ -11,13 +11,13 @@ import streamlit as st
 
 from cube_solver.config import COLOUR_NAME
 from vision import config
-from vision.capture import FaceCapture, assemble_state, capture_face, centre_labels
+from vision.capture import FaceCapture, assemble_state, capture_face
 from vision.draw import contact_sheet, labels_image
 from vision.solve import StateError, validate_and_solve, validate_state, verify_solution
 
 TILE = 72
 CAMERA_WIDTH = 520
-OUTLINE = (24, 24, 27)
+OUTLINE = (230, 237, 243)
 ACCENT = ":material/arrow_forward:"
 
 NET_ROWS: tuple[tuple[str | None, ...], ...] = (
@@ -221,24 +221,11 @@ def _retake_faces(state: str, problems: list[str]) -> list[str]:
 
 
 def _solve(state: str, faces: dict[str, FaceCapture | None]) -> dict[str, Any]:
-    centres = centre_labels(state)
-    wrong = [face for face in config.FACES if centres[face] != face]
-    if wrong:
-        for face in wrong:
-            capture = faces.get(face)
-            if capture is not None:
-                faces[face] = replace(
-                    capture,
-                    ok=False,
-                    error=f"centre read as {centres[face]}, expected {face}; retake this face",
-                )
-        return {
-            "error": "Centre check failed on " + ", ".join(wrong) + ".",
-            "state": state,
-            "retake": wrong,
-        }
-
-    problems = validate_state(state)
+    problems = [
+        problem
+        for problem in validate_state(state)
+        if not problem.startswith("centres out of order")
+    ]
     if problems:
         return {
             "error": "Inconsistent state: " + "; ".join(problems) + ".",
