@@ -131,20 +131,6 @@ def capture_face(data: bytes, face: str) -> FaceCapture:
     warped = warp_face(image, quad)
     stickers = sample_face(warped)
     detected = colour_name(stickers[4])
-    expected = COLOUR_NAME[face]
-    if detected != expected:
-        return _reject(
-            face,
-            digest,
-            f"centre looks {detected}, expected {expected}; "
-            f"turn the cube so the {expected} centre faces the camera",
-            image=image,
-            warped=warped,
-            stickers=stickers,
-            area_fraction=area_fraction,
-            edge_ratio=edge_ratio,
-            detected_colour=detected,
-        )
 
     return FaceCapture(
         face=face,

@@ -5,28 +5,24 @@
     # 2. do it
     uv run python -m cube_solver.dataset.ingest 2026-11-16-a --confirm
 
-Two input layouts are accepted, and the first is preferred when it exists:
+The script accepts two input layouts and prefers the first when it exists:
 
 ``data/inbox/<state_id>/``
-    One folder per state. The folder name is the join key, so a photo cannot be
-    assigned to the wrong state by this script.
+    One folder per state. The folder name is the join key, so this script cannot
+    assign a photo to the wrong state.
 
 ``data/inbox/<session_id>/``
-    One bulk dump, grouped by capture time. This is what a phone makes easy.
-    A missing photo shifts every later group, and the photos themselves cannot
-    reveal that: check the dry-run mapping against the phone before confirming.
+    One bulk dump, grouped by capture time. A phone produces this layout.
+    A missing photo shifts every later group, and the photos cannot reveal that.
+    Check the dry-run mapping against the phone before confirming.
 
-The script reads no pixels and renders no images. It checks counts, refuses to
-overwrite an existing state directory, copies photos under canonical names,
-hashes them, and advances the label to ``ingested``. Scramble and sticker
-labels are owned by ``enter_state`` and are never changed here.
+The script reads no pixels and renders no images. It checks counts, copies
+photos under canonical names, hashes them, and advances the label to
+``ingested``. ``enter_state`` owns scramble and sticker labels; ingest does not
+change them.
 
-Order of operations per state, all or nothing:
-
-1. exactly ``PHOTOS_PER_STATE`` photos, or refuse the whole batch;
-2. refuse to touch a state directory that already exists;
-3. ``dataio.copy_photo`` under the canonical ``1_U.jpg`` .. ``6_B.jpg`` names;
-4. record ``n_photos``, ``photo_sha``, ``captured_at`` and ``status=ingested``.
+If valid photos are uploaded again for the same state, ingest replaces the
+canonical photos and updates photo metadata and any provided conditions.
 """
 
 from __future__ import annotations
@@ -39,7 +35,6 @@ from typing import Sequence
 
 from .. import config, dataio
 from ..config import INBOX_DIR, LABELS_CSV, PHOTOS_PER_STATE
-from . import plan_dataset
 
 #: Photo extensions accepted by the inbox. Convert HEIC/PNG before ingest.
 PHOTO_SUFFIXES: frozenset[str] = frozenset({".jpg", ".jpeg"})
@@ -51,10 +46,12 @@ class PhotoGroup:
 
     state_id: str
     photos: tuple[Path, ...]
-    #: ``"exif"``, ``"mtime"`` or ``"name"`` — which clock ordered these.
+    #: ``"exif"``, ``"mtime"`` or ``"name"``: which clock ordered these.
     time_source: str
     #: Copied from the label so :func:`format_plan` needs no second CSV read.
     lighting: str = ""
+    #: True when the destination already exists and ingest will update it.
+    update: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,14 +61,14 @@ class IngestPlan:
     session_id: str
     groups: tuple[PhotoGroup, ...]
     warnings: tuple[str, ...] = ()
-    #: Problems that stop the batch: wrong counts, missing labels, existing output.
+    #: Problems that stop the batch: wrong counts, missing labels, bad mapping.
     blockers: tuple[str, ...] = ()
 
     @property
     def acceptable(self) -> bool:
         """True if no blocker was found.
 
-        Warnings make an ordering choice visible; only blockers stop the batch.
+        Warnings show an ordering choice. Only blockers stop the batch.
         """
         return not self.blockers
 
@@ -149,32 +146,15 @@ def _earliest_capture(photos: Sequence[Path]) -> str:
     return earliest.isoformat()
 
 
-def pending_states(
-    session_id: str, labels_path: Path = LABELS_CSV, *, plan: bool = True
-) -> list[str]:
-    """State ids for *session_id* still at ``pending_photos``.
-
-    With *plan* true, ids are checked against the frozen plan and sorted by
-    shoot order. With *plan* false, the plan is not read and ids sort naturally.
-    """
+def pending_states(session_id: str, labels_path: Path = LABELS_CSV) -> list[str]:
+    """State ids for *session_id* still at ``pending_photos``, sorted by state id."""
     rows = dataio.read_rows(labels_path, config.LABEL_COLUMNS)
     pending = [
         row
         for row in rows
         if row["session_id"] == session_id and row["status"] == config.Status.PENDING_PHOTOS
     ]
-    if plan:
-        plan_rows = {row["state_id"]: row for row in plan_dataset.read_plan()}
-        unknown = [row["state_id"] for row in pending if row["state_id"] not in plan_rows]
-        if unknown:
-            raise ValueError(f"not in the frozen plan: {', '.join(sorted(unknown))}")
-        return [
-            row["state_id"]
-            for row in sorted(pending, key=lambda row: int(plan_rows[row["state_id"]]["shoot_order"]))
-        ]
-    return [
-        row["state_id"] for row in sorted(pending, key=lambda row: config.parse_state_id(row["state_id"]))
-    ]
+    return [row["state_id"] for row in sorted(pending, key=lambda row: config.parse_state_id(row["state_id"]))]
 
 
 def build_plan(
@@ -185,37 +165,29 @@ def build_plan(
     order: str = "auto",
     max_gap_s: float | None = None,
     state_ids: Sequence[str] | None = None,
-    plan: bool = True,
 ) -> IngestPlan:
     """Work out the photo-to-state mapping without touching any file.
 
     * If ``inbox/<state_id>/`` folders exist, use them and ignore the clock.
     * Otherwise group ``inbox/<session_id>/`` by capture time and zip the groups
-      with *state_ids* (or :func:`pending_states`, in shoot order).
-    * Report — as a blocker, not an exception — when the group count does not
-      equal the number of expected states, when any group is not exactly
-      ``PHOTOS_PER_STATE`` long, or when its output directory already exists.
-      Reporting rather than raising lets ``--dry-run`` show a whole broken
-      batch at once.
+      with *state_ids* (or :func:`pending_states`).
+    * Report blockers, not exceptions, when the group count differs from the
+      expected state count, when any group has the wrong length, or when a label
+      is missing. ``--dry-run`` can then show the whole broken batch.
     """
     if order not in ("auto", "exif", "mtime", "name"):
         raise ValueError(f"unknown photo order: {order!r}")
-    ids = (
-        list(state_ids)
-        if state_ids is not None
-        else pending_states(session_id, labels_path, plan=plan)
-    )
+    ids = list(state_ids) if state_ids is not None else pending_states(session_id, labels_path)
     labels = {
         row["state_id"]: row
         for row in dataio.read_rows(labels_path, config.LABEL_COLUMNS)
-    }
+    } if labels_path.exists() else {}
+
     blockers: list[str] = []
     warnings: list[str] = []
     for state_id in ids:
         if state_id not in labels:
             blockers.append(f"{state_id}: no label in {labels_path}")
-        if config.raw_dir(state_id).exists():
-            blockers.append(f"{state_id}: {config.raw_dir(state_id)} already exists")
 
     inbox_root = Path(inbox)
     per_state = [inbox_root / state_id for state_id in ids]
@@ -238,6 +210,7 @@ def build_plan(
                     photos=tuple(photos),
                     time_source=_time_source(photos[0], order),
                     lighting=labels.get(state_id, {}).get("lighting", ""),
+                    update=config.raw_dir(state_id).exists(),
                 )
             )
     else:
@@ -264,10 +237,13 @@ def build_plan(
                     photos=tuple(candidate),
                     time_source=_time_source(candidate[0], order),
                     lighting=labels.get(state_id, {}).get("lighting", ""),
+                    update=config.raw_dir(state_id).exists(),
                 )
             )
 
     for group in groups:
+        if group.update:
+            warnings.append(f"{group.state_id}: existing photos will be replaced")
         if group.time_source != "exif":
             warnings.append(
                 f"{group.state_id}: {len(group.photos)} photos ordered by "
@@ -292,7 +268,8 @@ def format_plan(plan: IngestPlan) -> str:
         return f"{plan.session_id}: no photo groups"
     lines: list[str] = []
     for group in plan.groups:
-        lines.append(f"{group.state_id}  lighting={group.lighting}")
+        action = "update" if group.update else "ingest"
+        lines.append(f"{group.state_id}  lighting={group.lighting}  action={action}")
         for name, source in zip(config.PHOTO_FILENAMES, group.photos):
             lines.append(
                 f"  {name} <- {source.name}  {_time_text(source, group.time_source)} "
@@ -312,17 +289,23 @@ def execute(
     *,
     dry_run: bool = True,
     labels_path: Path = LABELS_CSV,
+    lighting: str | None = None,
+    camera: str | None = None,
+    background: str | None = None,
+    notes: str | None = None,
+    session_id: str | None = None,
 ) -> list[str]:
     """Apply *plan*. Returns one human-readable line per action taken.
 
-    With ``dry_run`` nothing is written, least of all to ``labels.csv``. On any
-    failure mid-batch the already-copied states keep ``status=ingested``, so a
-    rerun skips them instead of redoing work.
+    With ``dry_run`` this function writes nothing, including ``labels.csv``.
+    For an existing state, canonical photos are replaced and photo metadata is
+    updated.
     """
     actions: list[str] = []
     if dry_run:
         for group in plan.groups:
-            actions.append(f"would ingest {group.state_id}: {len(group.photos)} photos")
+            verb = "would update" if group.update else "would ingest"
+            actions.append(f"{verb} {group.state_id}: {len(group.photos)} photos")
         return actions
 
     rows = dataio.read_rows(labels_path, config.LABEL_COLUMNS)
@@ -334,30 +317,43 @@ def execute(
         if row is None:
             raise ValueError(f"{state_id}: no label in {labels_path}")
         destination = config.raw_dir(state_id)
-        if destination.exists():
-            raise dataio.DataIOError(f"{state_id}: refusing to overwrite {destination}")
+        destination.mkdir(parents=True, exist_ok=True)
 
         copied: list[Path] = []
         try:
             for source, name in zip(group.photos, config.PHOTO_FILENAMES):
                 target = destination / name
-                dataio.copy_photo(source, target)
+                if target.exists():
+                    dataio.replace_photo(source, target)
+                else:
+                    dataio.copy_photo(source, target)
                 copied.append(target)
 
-            row.update(
-                n_photos=str(PHOTOS_PER_STATE),
-                photo_sha=dataio.sha256_of_files(copied),
-                captured_at=_earliest_capture(group.photos),
-                status=config.Status.INGESTED.value,
-            )
+            row["n_photos"] = str(PHOTOS_PER_STATE)
+            row["photo_sha"] = dataio.sha256_of_files(copied)
+            row["captured_at"] = _earliest_capture(group.photos)
+            row["status"] = config.Status.INGESTED.value
+            if lighting is not None:
+                row["lighting"] = lighting
+            if camera is not None:
+                row["camera"] = camera
+            if background is not None:
+                row["background"] = background
+            if notes is not None:
+                row["notes"] = notes
+            if session_id is not None:
+                row["session_id"] = session_id
         except BaseException:
             for path in copied:
-                path.unlink(missing_ok=True)
-            if destination.exists() and not any(destination.iterdir()):
+                # Only remove files created by this run; leave pre-existing files alone.
+                if not group.update:
+                    path.unlink(missing_ok=True)
+            if not group.update and destination.exists() and not any(destination.iterdir()):
                 destination.rmdir()
             raise
         dataio.upsert_row(labels_path, config.LABEL_COLUMNS, state_id, row)
-        actions.append(f"{state_id}: ingested {PHOTOS_PER_STATE} photos -> {destination}")
+        verb = "updated" if group.update else "ingested"
+        actions.append(f"{state_id}: {verb} {PHOTOS_PER_STATE} photos -> {destination}")
     return actions
 
 
@@ -386,6 +382,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default=None,
         help="explicit comma-separated state ids for the groups, in capture order",
     )
+    parser.add_argument("--lighting", default=None, help="set lighting for ingested states")
+    parser.add_argument("--camera", default=None, help="set camera for ingested states")
+    parser.add_argument("--background", default=None, help="set background for ingested states")
+    parser.add_argument("--notes", default=None, help="set notes for ingested states")
     parser.add_argument(
         "--confirm",
         action="store_true",
@@ -398,11 +398,6 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--inbox", type=Path, default=INBOX_DIR, help="inbox root")
     parser.add_argument("--labels-path", type=Path, default=LABELS_CSV, help="labels file")
-    parser.add_argument(
-        "--no-plan",
-        action="store_true",
-        help="accept state ids outside plan.csv when discovering pending states",
-    )
     return parser.parse_args(argv)
 
 
@@ -417,7 +412,6 @@ def run(args: argparse.Namespace) -> int:
             order=args.order,
             max_gap_s=args.time_gap,
             state_ids=explicit,
-            plan=not args.no_plan,
         )
     except (OSError, ValueError, dataio.DataIOError) as error:
         print(f"error: {error}")
@@ -431,7 +425,16 @@ def run(args: argparse.Namespace) -> int:
         print(f"{args.session_id}: dry run; nothing written")
         return 0
     try:
-        for line in execute(plan, dry_run=False, labels_path=args.labels_path):
+        for line in execute(
+            plan,
+            dry_run=False,
+            labels_path=args.labels_path,
+            lighting=args.lighting,
+            camera=args.camera,
+            background=args.background,
+            notes=args.notes,
+            session_id=args.session_id,
+        ):
             print(line)
     except (OSError, ValueError, dataio.DataIOError) as error:
         print(f"error: {error}")

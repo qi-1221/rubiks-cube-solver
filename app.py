@@ -11,13 +11,13 @@ import streamlit as st
 
 from cube_solver.config import COLOUR_NAME
 from vision import config
-from vision.capture import FaceCapture, assemble_state, capture_face, centre_labels
-from vision.draw import contact_sheet
+from vision.capture import FaceCapture, assemble_state, capture_face
+from vision.draw import contact_sheet, labels_image
 from vision.solve import StateError, validate_and_solve, validate_state, verify_solution
 
 TILE = 72
 CAMERA_WIDTH = 520
-OUTLINE = (24, 24, 27)
+OUTLINE = (230, 237, 243)
 ACCENT = ":material/arrow_forward:"
 
 NET_ROWS: tuple[tuple[str | None, ...], ...] = (
@@ -45,6 +45,38 @@ def _swatch(face: str) -> np.ndarray:
     """Return a small RGB swatch for one centre colour."""
     rgb = np.full((28, 28, 3), config.COLOUR_ANCHOR_RGB[COLOUR_NAME[face]], dtype=np.uint8)
     return rgb
+
+
+def _predicted_face_image(labels: str, face: str, retake: bool) -> np.ndarray:
+    """Return predicted label swatches as RGB, outlined when retake is suggested."""
+    rgb = labels_image(labels, cell_size=24, gap=2)[:, :, ::-1].copy()
+    if retake:
+        rgb[:5, :, :] = (220, 38, 38)
+        rgb[-5:, :, :] = (220, 38, 38)
+        rgb[:, :5, :] = (220, 38, 38)
+        rgb[:, -5:, :] = (220, 38, 38)
+    return rgb
+
+
+def _render_predicted_net(state: str, retake: set[str]) -> None:
+    """Render the classified face colours for an invalid cube state."""
+    st.caption("Predicted colours — what the classifier read on each face")
+    for row in NET_ROWS:
+        columns = st.columns(5, gap="small")
+        for column, face in zip(columns, row, strict=True):
+            if face is None:
+                continue
+            index = config.FACES.index(face) * 9
+            labels = state[index : index + 9]
+            with column:
+                with st.container(horizontal_alignment="center"):
+                    st.image(
+                        _predicted_face_image(labels, face, face in retake),
+                        width=TILE,
+                        alt=f"Predicted {face} face, {COLOUR_NAME[face]}",
+                    )
+                    suffix = " · retake" if face in retake else ""
+                    st.caption(f"{face} · {COLOUR_NAME[face]}{suffix}")
 
 
 def _render_net(faces: dict[str, FaceCapture | None], active: str | None) -> None:
@@ -183,31 +215,38 @@ def _render_retakes(faces: dict[str, FaceCapture | None], source: str) -> None:
             )
 
 
-def _solve(state: str, faces: dict[str, FaceCapture | None]) -> dict[str, Any]:
-    centres = centre_labels(state)
-    wrong = [face for face in config.FACES if centres[face] != face]
-    if wrong:
-        for face in wrong:
-            capture = faces.get(face)
-            if capture is not None:
-                faces[face] = replace(
-                    capture,
-                    ok=False,
-                    error=f"centre read as {centres[face]}, expected {face}; retake this face",
-                )
-        return {"error": "Centre check failed on " + ", ".join(wrong) + "."}
+def _retake_faces(state: str, problems: list[str]) -> list[str]:
+    suspects = [face for face in config.FACES if state.count(face) != 9]
+    return suspects or list(config.FACES)
 
-    problems = validate_state(state)
+
+def _solve(state: str, faces: dict[str, FaceCapture | None]) -> dict[str, Any]:
+    problems = [
+        problem
+        for problem in validate_state(state)
+        if not problem.startswith("centres out of order")
+    ]
     if problems:
-        return {"error": "Inconsistent state: " + "; ".join(problems) + "."}
+        return {
+            "error": "Inconsistent state: " + "; ".join(problems) + ".",
+            "state": state,
+            "retake": _retake_faces(state, problems),
+        }
 
     try:
         moves = validate_and_solve(state)
     except StateError as exc:
-        return {"error": f"Not a solvable cube: {exc}."}
+        return {
+            "error": f"Not a solvable cube: {exc}.",
+            "state": state,
+            "retake": list(config.FACES),
+        }
 
     if not verify_solution(state, moves):
-        return {"error": "Internal solver check failed. No solution shown."}
+        return {
+            "error": "Internal solver check failed. No solution shown.",
+            "state": state,
+        }
 
     return {"state": state, "moves": moves, "move_count": len(moves.split())}
 
@@ -293,7 +332,13 @@ def _render_solution() -> None:
     result = st.session_state.result
     if "error" in result:
         st.error(result["error"], icon=":material/error:")
-        st.caption("Retake the face that was read wrong, or start over.")
+        state = result.get("state")
+        retake = set(result.get("retake", []))
+        if state and len(state) == 54 and set(state) <= set(COLOUR_NAME):
+            _render_predicted_net(state, retake)
+            st.caption("Red outline marks faces to retake.")
+        else:
+            st.caption("Retake the face that was read wrong, or start over.")
         _render_retakes(faces, "solution")
         st.button(
             "Start over",

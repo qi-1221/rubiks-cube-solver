@@ -1,10 +1,9 @@
 """Acceptance criteria for ``cube_solver.dataset.ingest``.
 
-The dangerous case is boring: one photo missing from a bulk dump shifts every
-state after it, and nothing about the photographs themselves reveals the error.
-The batching rules below turn that into a refused batch.
+One missing photo in a bulk dump shifts every later state. The photographs do
+not reveal that error. The batching rules turn that case into a refused batch.
 
-Ingest reads no pixels, so the fixtures are plain bytes with JPEG suffixes and
+Ingest reads no pixels. The fixtures use plain bytes with JPEG suffixes and
 controlled modification times.
 """
 
@@ -43,7 +42,6 @@ def make_label(state_id: str, index: int, *, session: str = "pilot", status: str
         scramble_source="generated",
         cube_id="c1",
         lighting="daylight_window",
-        split="train",
         session_id=session,
         status=status,
     )
@@ -96,9 +94,8 @@ def setup_two_states(monkeypatch, tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_pending_states_are_returned_in_shoot_order(tmp_path):
-    """Two sessions' worth of labels: only this session's pending states come
-    back, ordered by plan.shoot_order, not by state id."""
+def test_pending_states_are_returned_in_state_id_order(tmp_path):
+    """Return pending states for one session, ordered by state id."""
     labels = write_labels(
         tmp_path / "labels.csv",
         [
@@ -112,8 +109,7 @@ def test_pending_states_are_returned_in_shoot_order(tmp_path):
 
 
 def test_grouping_by_capture_time_recovers_the_expected_states(monkeypatch, tmp_path):
-    """Twelve states, five seconds between photos and three minutes between
-    states, group into twelve groups of six."""
+    """Group twelve states into twelve groups of six by capture time."""
     monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
     monkeypatch.setattr(config, "RAW_DIR", tmp_path / "data" / "raw")
     inbox = tmp_path / "inbox"
@@ -133,8 +129,7 @@ def test_grouping_by_capture_time_recovers_the_expected_states(monkeypatch, tmp_
 
 
 def test_a_missing_photo_blocks_the_batch(monkeypatch, tmp_path):
-    """Delete one photo: the group count no longer matches, and
-    IngestPlan.acceptable is False. Nothing is copied."""
+    """Refuse a batch when one photo is missing and copy nothing."""
     inbox, labels = setup_two_states(monkeypatch, tmp_path)
     bulk = inbox / "pilot"
     write_bulk_state(bulk, 1)
@@ -148,8 +143,7 @@ def test_a_missing_photo_blocks_the_batch(monkeypatch, tmp_path):
 
 
 def test_a_wrong_total_count_is_not_repaired(monkeypatch, tmp_path):
-    """Eleven photos for two states must not be split into 6 + 5 or padded;
-    the batch is refused with a message naming the expected count."""
+    """Refuse eleven photos for two states. Do not split or pad the batch."""
     inbox, labels = setup_two_states(monkeypatch, tmp_path)
     bulk = inbox / "pilot"
     write_bulk_state(bulk, 1)
@@ -163,8 +157,7 @@ def test_a_wrong_total_count_is_not_repaired(monkeypatch, tmp_path):
 
 
 def test_per_state_folders_take_precedence_over_a_bulk_dump(monkeypatch, tmp_path):
-    """If one per-state folder exists, missing folders are blockers rather
-    than being silently replaced by bulk groups."""
+    """Treat missing per-state folders as blockers when any per-state folder exists."""
     inbox, labels = setup_two_states(monkeypatch, tmp_path)
     write_per_state_folder(inbox, "s001", 1)
     write_bulk_state(inbox / "pilot", 1)
@@ -195,8 +188,7 @@ def test_explicit_state_ids_zip_with_bulk_groups(monkeypatch, tmp_path):
 
 
 def test_photos_are_named_in_urfd_order(monkeypatch, tmp_path):
-    """After a successful ingest the folder holds 1_U.jpg..6_B.jpg and the
-    mapping recorded in the plan matches the capture order."""
+    """Write 1_U.jpg..6_B.jpg in capture order after a successful ingest."""
     inbox, labels = setup_two_states(monkeypatch, tmp_path)
     sources = write_per_state_folder(inbox, "s001", 1)
     plan = ingest.build_plan("pilot", inbox=inbox, labels_path=labels)
@@ -212,7 +204,7 @@ def test_photos_are_named_in_urfd_order(monkeypatch, tmp_path):
 
 
 def test_dry_run_writes_nothing(monkeypatch, tmp_path):
-    """No data/raw directory and no labels.csv change."""
+    """Leave data/raw and labels.csv unchanged during a dry run."""
     inbox, labels = setup_two_states(monkeypatch, tmp_path)
     write_per_state_folder(inbox, "s001", 1)
     plan = ingest.build_plan("pilot", inbox=inbox, labels_path=labels)
@@ -223,30 +215,73 @@ def test_dry_run_writes_nothing(monkeypatch, tmp_path):
     assert labels.read_bytes() == before
 
 
-def test_an_existing_state_directory_is_never_overwritten(monkeypatch, tmp_path):
-    """Re-running ingest for a state that already has photos raises instead of
-    replacing them, because the recorded photo_sha would no longer match."""
+def test_reuploading_valid_photos_updates_existing_state(monkeypatch, tmp_path):
+    """Replace existing photos and update metadata for the same valid state."""
     inbox, labels = setup_two_states(monkeypatch, tmp_path)
     write_per_state_folder(inbox, "s001", 1)
     plan = ingest.build_plan("pilot", inbox=inbox, labels_path=labels)
+    ingest.execute(plan, dry_run=False, labels_path=labels)
 
-    sentinel = config.raw_dir("s001") / "1_U.jpg"
-    sentinel.parent.mkdir(parents=True)
-    sentinel.write_bytes(b"do not touch")
-    with pytest.raises(dataio.DataIOError, match="refusing to overwrite"):
-        ingest.execute(plan, dry_run=False, labels_path=labels)
-    assert sentinel.read_bytes() == b"do not touch"
+    first = dataio.read_rows(labels, config.LABEL_COLUMNS)[0]
+    old_hash = first["photo_sha"]
+
+    inbox2 = tmp_path / "inbox2"
+    directory = inbox2 / "s001"
+    new_sources = []
+    for position, face in enumerate(cube.FACES):
+        source = directory / f"{6 - position}_{face}.jpg"
+        new_sources.append(
+            write_photo(source, BASE_TIME + 7 * 180 + position * 5, content=f"new-{face}".encode())
+        )
+    plan2 = ingest.build_plan("pilot", inbox=inbox2, labels_path=labels, state_ids=["s001"])
+    assert plan2.acceptable
+    assert plan2.groups[0].update
+    ingest.execute(
+        plan2,
+        dry_run=False,
+        labels_path=labels,
+        lighting="warm_lamp",
+        camera="new camera",
+    )
+
+    updated = dataio.read_rows(labels, config.LABEL_COLUMNS)[0]
+    assert updated["status"] == config.Status.INGESTED
+    assert updated["photo_sha"] != old_hash
+    assert updated["photo_sha"] == dataio.sha256_of_files(config.photo_paths("s001"))
+    assert updated["lighting"] == "warm_lamp"
+    assert updated["camera"] == "new camera"
+    assert updated["facelet_string"] == first["facelet_string"]
+    assert updated["scramble"] == first["scramble"]
+    for source, target in zip(new_sources, config.photo_paths("s001")):
+        assert target.read_bytes() == source.read_bytes()
 
 
 def test_status_advances_to_ingested_only_for_copied_states(monkeypatch, tmp_path):
-    """States after a mid-batch failure keep pending_photos, so a rerun does
-    not redo completed work."""
+    """Mark copied states ingested and keep later states pending after failure."""
     inbox, labels = setup_two_states(monkeypatch, tmp_path)
     write_per_state_folder(inbox, "s001", 1)
     write_per_state_folder(inbox, "s002", 2)
     plan = ingest.build_plan("pilot", inbox=inbox, labels_path=labels)
 
-    config.raw_dir("s002").mkdir(parents=True)
+    original_replace = dataio.replace_photo
+
+    def fail_on_s002(source, destination):
+        if destination.parent.name == "s002":
+            raise dataio.DataIOError("boom")
+        return original_replace(source, destination)
+
+    # Force an error on second state by making copy fail via pre-existing bad target path.
+    # Easier: monkeypatch copy_photo to fail for s002.
+    import cube_solver.dataio as dio
+
+    original_copy = dio.copy_photo
+
+    def fail_copy(source, destination):
+        if destination.parent.name == "s002" and destination.name == "1_U.jpg":
+            raise dataio.DataIOError("boom")
+        return original_copy(source, destination)
+
+    monkeypatch.setattr(dio, "copy_photo", fail_copy)
     with pytest.raises(dataio.DataIOError):
         ingest.execute(plan, dry_run=False, labels_path=labels)
 
@@ -272,7 +307,7 @@ def test_ingest_records_photo_sha_and_photo_count(monkeypatch, tmp_path):
 
 
 def test_ingest_never_writes_a_facelet_string(monkeypatch, tmp_path):
-    """The label comes from enter_state; ingest may not create or modify it."""
+    """Leave facelet_string and scramble unchanged."""
     inbox, labels = setup_two_states(monkeypatch, tmp_path)
     write_per_state_folder(inbox, "s001", 1)
     before = dataio.read_rows(labels, config.LABEL_COLUMNS)[0]
@@ -308,13 +343,3 @@ def test_run_defaults_to_a_read_only_dry_run(monkeypatch, tmp_path, capsys):
     assert "dry run; nothing written" in output
     assert not config.RAW_DIR.exists()
     assert labels.read_bytes() == before
-
-
-def test_pending_states_outside_the_plan_need_no_plan_mode(tmp_path):
-    labels = write_labels(
-        tmp_path / "labels.csv",
-        [make_label("s061", 0, session="debug"), make_label("s062", 1, session="debug")],
-    )
-    with pytest.raises(ValueError, match="frozen plan"):
-        ingest.pending_states("debug", labels)
-    assert ingest.pending_states("debug", labels, plan=False) == ["s061", "s062"]

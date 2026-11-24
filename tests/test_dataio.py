@@ -1,10 +1,9 @@
 """Acceptance criteria for ``cube_solver.dataio``.
 
-Work top to bottom: the CSV tests are needed by every script, the
-photo-timestamp tests are what make a bulk inbox batch safe, and the hash tests
-are what make a swapped photo detectable.
+The CSV tests cover every script. The photo-timestamp tests protect bulk inbox
+batching. The hash tests detect swapped photos.
 
-Run just this file while you work::
+Run this file while you work::
 
     uv run pytest -q tests/test_dataio.py
 """
@@ -70,8 +69,7 @@ def test_read_rows_returns_an_empty_list_for_a_header_only_file(tmp_path):
 
 
 def test_read_rows_rejects_a_mismatched_header(tmp_path):
-    """A reordered or renamed column must raise DataIOError, not silently map
-    values onto the wrong fields."""
+    """Raise DataIOError when the header does not match the schema."""
     path = tmp_path / "labels.csv"
     path.write_text("state_id,other\ns001,x\n", encoding="utf-8")
     with pytest.raises(dataio.DataIOError, match="header"):
@@ -178,8 +176,7 @@ def test_photo_capture_time_prefers_exif_over_mtime(tmp_path):
 
 
 def test_photo_capture_time_falls_back_to_mtime(tmp_path):
-    """A JPEG with no EXIF reports the filesystem time, and
-    capture_time_source says "mtime" rather than hiding the fallback."""
+    """Use filesystem time when EXIF is missing and report the mtime source."""
     path = write_jpeg(tmp_path / "photo.jpg")
     os.utime(path, (1_700_000_000, 1_700_000_000))
     assert dataio.photo_capture_time(path) == datetime.fromtimestamp(
@@ -229,8 +226,7 @@ def test_group_photos_splits_on_a_gap_larger_than_the_threshold(tmp_path):
 
 
 def test_group_photos_does_not_pad_a_short_group(tmp_path):
-    """A run of five stays a group of five. Padding it is exactly how a shifted
-    batch stays silent, so the grouping function is not allowed to do it."""
+    """Keep a short group short. Grouping must not pad or split to hide errors."""
     offsets = [0, 5, 10, 15, 20, 600, 605, 610, 615, 620, 625]
     paths = jpeg_series(tmp_path, offsets)
     assert [len(group) for group in dataio.group_photos(paths)] == [5, 6]
