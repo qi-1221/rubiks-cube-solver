@@ -27,8 +27,14 @@ BG_DIST_THRESHOLD: float = 30.0
 MIN_AREA_FRAC: float = 0.30
 MAX_AREA_FRAC: float = 0.98
 
-# Quad acceptance band for interactive capture
+# Quad acceptance band
 MIN_QUAD_AREA_FRAC: float = 0.15
+MAX_QUAD_AREA_FRAC: float = 0.90
+MIN_EDGE_RATIO: float = 0.70
+
+# Hull squareness gate, used before fitting a quad to a contour
+MIN_HULL_RECTANGULARITY: float = 0.72
+MIN_HULL_SIDE_RATIO: float = 0.70
 
 #: Colour anchors in sRGB, used only to name a captured centre sticker.
 #: The sampler works in Lab, so these are converted at use time.

@@ -13,7 +13,8 @@ from cube_solver.config import COLOUR_NAME
 from vision import config
 from vision.pipeline import (
     assemble,
-    detect_face,
+    detect_face_with_stage,
+    is_acceptable_quality,
     quad_quality,
     sample_face,
     to_lab_float,
@@ -101,15 +102,15 @@ def _reject(
 
 
 def capture_face(data: bytes, face: str) -> FaceCapture:
-    """Gate one capture, sample nine stickers, and check the centre colour."""
+    """Gate one capture and sample nine stickers."""
     digest = hashlib.sha256(data).hexdigest()
     try:
         image = decode_bytes(data)
     except CaptureError as exc:
         return _reject(face, digest, str(exc))
 
-    quad = detect_face(image)
-    if quad is None:
+    quad, stage = detect_face_with_stage(image)
+    if stage == "4:center_crop":
         return _reject(
             face,
             digest,
@@ -118,11 +119,23 @@ def capture_face(data: bytes, face: str) -> FaceCapture:
         )
 
     area_fraction, edge_ratio = quad_quality(quad, image.shape[:2])
-    if area_fraction < config.MIN_QUAD_AREA_FRAC:
+    if not is_acceptable_quality(area_fraction, edge_ratio):
+        if area_fraction < config.MIN_QUAD_AREA_FRAC:
+            message = (
+                f"face too small ({area_fraction:.0%} of the frame); "
+                "move the cube closer"
+            )
+        elif area_fraction > config.MAX_QUAD_AREA_FRAC:
+            message = "face fills almost the whole frame; move the cube back"
+        else:
+            message = (
+                f"face is too stretched (edge ratio {edge_ratio:.2f}); "
+                "square up the cube"
+            )
         return _reject(
             face,
             digest,
-            f"face too small ({area_fraction:.0%} of the frame); move the cube closer",
+            message,
             image=image,
             area_fraction=area_fraction,
             edge_ratio=edge_ratio,
