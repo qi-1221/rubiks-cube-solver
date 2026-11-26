@@ -40,6 +40,11 @@ MIN_HULL_SIDE_RATIO: float = 0.70
 # 0.35 rejects quads whose corners are more than about 20 degrees off square.
 MAX_CORNER_COS: float = 0.35
 
+# Shadow rejection: darker than the background in Lab L but still nearly the
+# same chroma, unlike a coloured sticker.
+SHADOW_L_DELTA: float = 8.0
+SHADOW_CHROMA_MAX: float = 6.0
+
 #: Colour anchors in sRGB, used only to name a captured centre sticker.
 #: The sampler works in Lab, so these are converted at use time.
 COLOUR_ANCHOR_RGB: dict[str, tuple[int, int, int]] = {

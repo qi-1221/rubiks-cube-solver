@@ -41,6 +41,12 @@ def face_mask(lab: np.ndarray, background: np.ndarray) -> np.ndarray:
     )
     fg = weighted_dist > config.BG_DIST_THRESHOLD
 
+    chroma_diff = np.sqrt(diff[:, :, 1] ** 2 + diff[:, :, 2] ** 2)
+    shadow = (diff[:, :, 0] < -config.SHADOW_L_DELTA) & (
+        chroma_diff < config.SHADOW_CHROMA_MAX
+    )
+    fg = fg & ~shadow
+
     mask = fg.astype(np.uint8) * 255
     k = max(15, int(0.03 * min(h, w)) | 1)
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))
