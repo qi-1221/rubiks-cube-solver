@@ -30,12 +30,8 @@ def background_colour(lab: np.ndarray) -> np.ndarray:
     mask[border:h-border, border:w-border] = 0
     border_lab = lab[mask == 1]
     return np.median(border_lab, axis=0)
-def face_mask(
-    lab: np.ndarray,
-    background: np.ndarray,
-    use_edges: bool = False,
-) -> np.ndarray:
-    """Build a foreground mask from chroma-weighted Lab distance, with optional edge and white cues."""
+def face_mask(lab: np.ndarray, background: np.ndarray) -> np.ndarray:
+    """Build a foreground mask from chroma-weighted Lab distance."""
     h, w = lab.shape[:2]
     diff = lab - background
     weighted_dist = np.sqrt(
@@ -44,15 +40,6 @@ def face_mask(
         + (1.5 * diff[:, :, 2]) ** 2
     )
     fg = weighted_dist > config.BG_DIST_THRESHOLD
-
-    if use_edges:
-        chroma = np.sqrt(lab[:, :, 1] ** 2 + lab[:, :, 2] ** 2)
-        white_fg = (lab[:, :, 0] > 65.0) & (chroma < 22.0)
-
-        sigma = max(2.5, min(h, w) * 0.003)
-        l_u8 = np.clip(lab[:, :, 0] * 2.55, 0, 255).astype(np.uint8)
-        edges = cv2.Canny(cv2.GaussianBlur(l_u8, (0, 0), sigma), 25, 80) > 0
-        fg = fg | white_fg | edges
 
     mask = fg.astype(np.uint8) * 255
     k = max(15, int(0.03 * min(h, w)) | 1)
@@ -182,25 +169,15 @@ def detect_face_with_stage(image: np.ndarray) -> tuple[np.ndarray, str]:
     lab = to_lab_float(image)
     background = background_colour(lab)
 
-    stages = [
-        ("1:color", lambda: face_mask(lab, background, use_edges=False)),
-        ("2:color+edges", lambda: face_mask(lab, background, use_edges=True)),
-    ]
-
-    last = len(stages) - 1
-    for index, (stage_name, build_mask) in enumerate(stages):
-        contour = largest_contour(build_mask())
-        if contour is None:
-            continue
-
+    contour = largest_contour(face_mask(lab, background))
+    if contour is not None:
         quad = quad_from_contour(contour, image.shape)
         if quad is not None:
-            return order_quad(quad), stage_name
+            return order_quad(quad), "color"
 
-        if index == last:
-            squared = square_from_contour(contour, image.shape)
-            if squared is not None:
-                return squared, f"{stage_name}+squared"
+        squared = square_from_contour(contour, image.shape)
+        if squared is not None:
+            return squared, "color+squared"
 
     raise ValueError("no cube face found")
 
