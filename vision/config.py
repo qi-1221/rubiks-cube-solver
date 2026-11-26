@@ -36,6 +36,10 @@ MIN_EDGE_RATIO: float = 0.70
 MIN_HULL_RECTANGULARITY: float = 0.72
 MIN_HULL_SIDE_RATIO: float = 0.70
 
+# Corner-angle gate: max |cos| of any quad corner, where 0 is a right angle.
+# 0.35 rejects quads whose corners are more than about 20 degrees off square.
+MAX_CORNER_COS: float = 0.35
+
 #: Colour anchors in sRGB, used only to name a captured centre sticker.
 #: The sampler works in Lab, so these are converted at use time.
 COLOUR_ANCHOR_RGB: dict[str, tuple[int, int, int]] = {

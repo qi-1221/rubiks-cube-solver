@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 from dataclasses import dataclass
 from typing import Final
 
@@ -15,6 +16,7 @@ from vision.pipeline import (
     assemble,
     detect_face_with_stage,
     is_acceptable_quality,
+    max_corner_cos,
     quad_quality,
     sample_face,
     to_lab_float,
@@ -120,7 +122,8 @@ def capture_face(data: bytes, face: str) -> FaceCapture:
         )
 
     area_fraction, edge_ratio = quad_quality(quad, image.shape[:2])
-    if not is_acceptable_quality(area_fraction, edge_ratio):
+    corner_cos = max_corner_cos(quad)
+    if not is_acceptable_quality(area_fraction, edge_ratio, corner_cos):
         if area_fraction < config.MIN_QUAD_AREA_FRAC:
             message = (
                 f"face too small ({area_fraction:.0%} of the frame); "
@@ -128,6 +131,12 @@ def capture_face(data: bytes, face: str) -> FaceCapture:
             )
         elif area_fraction > config.MAX_QUAD_AREA_FRAC:
             message = "face fills almost the whole frame; move the cube back"
+        elif corner_cos > config.MAX_CORNER_COS:
+            angle = math.degrees(math.acos(min(corner_cos, 1.0)))
+            message = (
+                f"face is skewed (corner {angle:.0f} degrees off a right angle); "
+                "square up the cube"
+            )
         else:
             message = (
                 f"face is too stretched (edge ratio {edge_ratio:.2f}); "

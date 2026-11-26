@@ -83,12 +83,36 @@ def quad_quality(quad: np.ndarray, image_shape: tuple[int, ...]) -> tuple[float,
     return area_fraction, edge_ratio
 
 
-def is_acceptable_quality(area_fraction: float, edge_ratio: float) -> bool:
-    """True when the quad is reasonably sized and close to square-proportioned."""
+def is_acceptable_quality(
+    area_fraction: float,
+    edge_ratio: float,
+    corner_cos: float,
+) -> bool:
+    """True when the quad is reasonably sized, square, and has right-angled corners."""
     return (
         config.MIN_QUAD_AREA_FRAC <= area_fraction <= config.MAX_QUAD_AREA_FRAC
         and edge_ratio >= config.MIN_EDGE_RATIO
+        and corner_cos <= config.MAX_CORNER_COS
     )
+
+
+def max_corner_cos(quad: np.ndarray) -> float:
+    """Return the worst |cos| of the four corner angles (0 is a right angle)."""
+    points = order_quad(np.asarray(quad, dtype=np.float32).reshape(4, 2))
+    worst = 0.0
+    for index in range(4):
+        previous = points[(index - 1) % 4]
+        corner = points[index]
+        following = points[(index + 1) % 4]
+        first = previous - corner
+        second = following - corner
+        first_len = float(np.linalg.norm(first))
+        second_len = float(np.linalg.norm(second))
+        if first_len <= 0.0 or second_len <= 0.0:
+            return 1.0
+        cosine = abs(float(np.dot(first, second)) / (first_len * second_len))
+        worst = max(worst, cosine)
+    return worst
 
 
 def is_hull_roughly_square(hull: np.ndarray) -> bool:
@@ -130,12 +154,12 @@ def quad_from_contour(
         if len(approx) == 4:
             candidate = order_quad(approx.reshape(4, 2))
             area_frac, edge_ratio = quad_quality(candidate, image_shape)
-            if is_acceptable_quality(area_frac, edge_ratio):
+            if is_acceptable_quality(area_frac, edge_ratio, max_corner_cos(candidate)):
                 return candidate
 
     box = order_quad(cv2.boxPoints(cv2.minAreaRect(hull)))
     area_frac, edge_ratio = quad_quality(box, image_shape)
-    if is_acceptable_quality(area_frac, edge_ratio):
+    if is_acceptable_quality(area_frac, edge_ratio, max_corner_cos(box)):
         return box
 
     return None
@@ -158,7 +182,7 @@ def square_from_contour(
     square = cv2.boxPoints(((centre_x, centre_y), (side, side), angle))
     quad = order_quad(np.asarray(square, dtype=np.float32))
     area_frac, edge_ratio = quad_quality(quad, image_shape)
-    if is_acceptable_quality(area_frac, edge_ratio):
+    if is_acceptable_quality(area_frac, edge_ratio, max_corner_cos(quad)):
         return quad
 
     return None
