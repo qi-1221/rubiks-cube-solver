@@ -28,7 +28,7 @@ MIN_AREA_FRAC: float = 0.30
 MAX_AREA_FRAC: float = 0.98
 
 # Quad acceptance band
-MIN_QUAD_AREA_FRAC: float = 0.15
+MIN_QUAD_AREA_FRAC: float = 0.075
 MAX_QUAD_AREA_FRAC: float = 0.90
 MIN_EDGE_RATIO: float = 0.70
 
