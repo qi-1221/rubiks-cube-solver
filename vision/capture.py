@@ -109,8 +109,9 @@ def capture_face(data: bytes, face: str) -> FaceCapture:
     except CaptureError as exc:
         return _reject(face, digest, str(exc))
 
-    quad, stage = detect_face_with_stage(image)
-    if stage == "4:center_crop":
+    try:
+        quad, _ = detect_face_with_stage(image)
+    except ValueError:
         return _reject(
             face,
             digest,

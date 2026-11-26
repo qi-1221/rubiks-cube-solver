@@ -62,21 +62,6 @@ def face_mask(
     return mask
 
 
-def seam_mask(lab: np.ndarray) -> np.ndarray:
-    """Detect dark cubie grid seams with an adaptive threshold."""
-    h, w = lab.shape[:2]
-    l_u8 = np.clip(lab[:, :, 0] * 2.55, 0, 255).astype(np.uint8)
-    block = max(31, int(0.05 * min(h, w)) | 1)
-    seams = cv2.adaptiveThreshold(
-        l_u8, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, block, 8
-    )
-    k = max(15, int(0.035 * min(h, w)) | 1)
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))
-    mask = cv2.morphologyEx(seams, cv2.MORPH_CLOSE, kernel)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
-    return mask
-
-
 def largest_contour(mask: np.ndarray) -> np.ndarray | None: 
     """Return the largest contour in the mask, or None if no contours found."""
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -169,20 +154,27 @@ def quad_from_contour(
     return None
 
 
-def fallback_center_quad(image_shape: tuple[int, ...], frac: float = 0.6) -> np.ndarray:
-    """Return a last-resort centred square quad (TL, TR, BR, BL)."""
-    h, w = image_shape[0], image_shape[1]
-    half = (min(h, w) * frac) / 2.0
-    cx, cy = w / 2.0, h / 2.0
-    return np.array(
-        [
-            [cx - half, cy - half],
-            [cx + half, cy - half],
-            [cx + half, cy + half],
-            [cx - half, cy + half],
-        ],
-        dtype=np.float32,
-    )
+def square_from_contour(
+    contour: np.ndarray,
+    image_shape: tuple[int, ...],
+) -> np.ndarray | None:
+    """Force the contour's minimum-area box into a true square at the same place."""
+    hull = cv2.convexHull(contour)
+    (centre_x, centre_y), (rect_w, rect_h), angle = cv2.minAreaRect(hull)
+    side = max(float(rect_w), float(rect_h))
+    if side <= 0.0:
+        return None
+
+    height, width = image_shape[0], image_shape[1]
+    side = min(side, float(np.sqrt(config.MAX_QUAD_AREA_FRAC * height * width)))
+
+    square = cv2.boxPoints(((centre_x, centre_y), (side, side), angle))
+    quad = order_quad(np.asarray(square, dtype=np.float32))
+    area_frac, edge_ratio = quad_quality(quad, image_shape)
+    if is_acceptable_quality(area_frac, edge_ratio):
+        return quad
+
+    return None
 
 
 def detect_face_with_stage(image: np.ndarray) -> tuple[np.ndarray, str]:
@@ -193,17 +185,24 @@ def detect_face_with_stage(image: np.ndarray) -> tuple[np.ndarray, str]:
     stages = [
         ("1:color", lambda: face_mask(lab, background, use_edges=False)),
         ("2:color+edges", lambda: face_mask(lab, background, use_edges=True)),
-        ("3:seams", lambda: seam_mask(lab)),
     ]
 
-    for stage_name, build_mask in stages:
+    last = len(stages) - 1
+    for index, (stage_name, build_mask) in enumerate(stages):
         contour = largest_contour(build_mask())
-        if contour is not None:
-            quad = quad_from_contour(contour, image.shape)
-            if quad is not None:
-                return order_quad(quad), stage_name
+        if contour is None:
+            continue
 
-    return fallback_center_quad(image.shape), "4:center_crop"
+        quad = quad_from_contour(contour, image.shape)
+        if quad is not None:
+            return order_quad(quad), stage_name
+
+        if index == last:
+            squared = square_from_contour(contour, image.shape)
+            if squared is not None:
+                return squared, f"{stage_name}+squared"
+
+    raise ValueError("no cube face found")
 
 
 def detect_face(image: np.ndarray) -> np.ndarray: 
