@@ -35,9 +35,9 @@ def face_mask(lab: np.ndarray, background: np.ndarray) -> np.ndarray:
     h, w = lab.shape[:2]
     diff = lab - background
     weighted_dist = np.sqrt(
-        (0.4 * diff[:, :, 0]) ** 2
-        + (1.5 * diff[:, :, 1]) ** 2
-        + (1.5 * diff[:, :, 2]) ** 2
+        (0.6 * diff[:, :, 0]) ** 2
+        + (1.2 * diff[:, :, 1]) ** 2
+        + (1.2 * diff[:, :, 2]) ** 2
     )
     fg = weighted_dist > config.BG_DIST_THRESHOLD
 
