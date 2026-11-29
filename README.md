@@ -6,6 +6,47 @@ You compute each 54-sticker label with `cube.apply_moves(cube.SOLVED, scramble)`
 
 Photos are uploaded as-is. If you upload valid photos again for the same state, ingest replaces the canonical photos and updates photo metadata and conditions.
 
+## Results
+
+Tag `v1.0-eval` points at commit `1213c31`, the frozen detector. `RESULTS.md` contains the full report. Run `uv run python evaluate.py` to regenerate it from `data/raw/`.
+
+| split | method | stickers | faces | exact states | 95% CI stickers |
+| --- | --- | ---: | ---: | ---: | ---: |
+| holdout (38 states) | detector | 1975/2052 (96.2%) | 198/228 (86.8%) | 27/38 (71.1%) | 93.6 to 98.3 |
+| holdout (38 states) | fixed crop | 1459/2052 (71.1%) | 72/228 (31.6%) | 5/38 (13.2%) | 64.1 to 78.0 |
+| tuning (20 states) | detector | 1052/1080 (97.4%) | 114/120 (95.0%) | 19/20 (95.0%) | 92.2 to 100.0 |
+| tuning (20 states) | fixed crop | 920/1080 (85.2%) | 77/120 (64.2%) | 9/20 (45.0%) | 75.8 to 93.3 |
+
+The headline is pooled holdout sticker accuracy: 1975/2052, 96.2%, 95% CI 93.6 to 98.3. The interval resamples states with 10,000 draws and seed 0. Sticker scores from one state stay together in each draw. A failed face scores zero stickers and stays in the denominator.
+
+| holdout lighting | states | stickers | exact states | failed faces |
+| --- | ---: | ---: | ---: | ---: |
+| `daylight_window` | 25 | 1306/1350 (96.7%) | 19/25 (76.0%) | 1 |
+| `dim_shadow` | 6 | 303/324 (93.5%) | 4/6 (66.7%) | 0 |
+| `stress_glare` | 6 | 312/324 (96.3%) | 3/6 (50.0%) | 0 |
+| `warm_lamp` | 1 | 54/54 (100.0%) | 1/1 (100.0%) | 0 |
+
+The pooling rule is fixed. The holdout is one result. Conditions give context and do not become separate headline numbers.
+
+## Failure gallery
+
+The frozen holdout has 30 faces below 9/9 across 11 states. These strings use Kociemba order. `got` is the classifier output. `detection failed` means no face sample was available, which still scores 0/9.
+
+| state | lighting | face | score | got | expected |
+| --- | --- | --- | ---: | --- | --- |
+| `s038` | `daylight_window` | `F` | 0/9 | `detection failed` | `BRDBFLFBR` |
+| `s057` | `dim_shadow` | `U` | 1/9 | `LDDRULLRD` | `DRLLURDDL` |
+| `s053` | `dim_shadow` | `U` | 3/9 | `DUFLUDLUU` | `UDULUFLDD` |
+| `s036` | `daylight_window` | `U` | 4/9 | `UUBLURUDL` | `LDBUURLDU` |
+| `s037` | `daylight_window` | `U` | 4/9 | `LFUUUUUBB` | `ULFUUBUUB` |
+| `s042` | `daylight_window` | `D` | 4/9 | `FBDUDFRLD` | `FFBUDDRRL` |
+| `s038` | `daylight_window` | `B` | 6/9 | `UUUBBDUUU` | `BRBBBDUUU` |
+| `s038` | `daylight_window` | `R` | 6/9 | `DDLDRDDDR` | `FDLFRDDFR` |
+| `s046` | `daylight_window` | `U` | 6/9 | `DDRLUBDUU` | `FFRBUBDUU` |
+| `s053` | `dim_shadow` | `L` | 6/9 | `BUUFLRDBD` | `BDDFLRUBD` |
+
+Run `uv run python evaluate.py` to print both confusion matrices and the worst 20 faces. `data/qa/eval.json` holds the machine-readable output and stays gitignored.
+
 ## Setup
 
 You need [uv](https://docs.astral.sh/uv/) and Python 3.12.
@@ -171,6 +212,7 @@ Use external tools to check photo quality and cube validity.
 | `data/labels.csv` | One row per state with the scramble, derived facelet string, lighting, photo hash, and capture time. |
 | `data/inbox/` | Phone dumps waiting for ingest. Git ignores this directory. |
 | `data/raw/` | Canonical six-photo folders. Git ignores this directory. |
+| `data/qa/` | Evaluation output, including `eval.json`. Git ignores this directory. |
 
 ## Project structure
 
@@ -179,6 +221,8 @@ src/cube_solver/cube.py       virtual cube and move tables
 src/cube_solver/config.py     paths, schemas and enumerations
 src/cube_solver/dataio.py     CSV, EXIF ordering, grouping, hashing and copies
 src/cube_solver/dataset/      state entry and ingest CLIs
+vision/                       face detection, sampling, classification and evaluation
+evaluate.py                   zero-argument frozen evaluation CLI
 tests/                        pytest acceptance tests
 ```
 
