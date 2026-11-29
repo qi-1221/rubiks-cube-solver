@@ -27,6 +27,10 @@ SCOREABLE_STATUSES: Final[frozenset[str]] = frozenset(
     {config.Status.INGESTED.value, config.Status.VERIFIED.value}
 )
 
+#: Registered but no photos yet. A split may list these; they count as planned
+#: so a shooting session never blocks the harness.
+PENDING_STATUS: Final[str] = config.Status.PENDING_PHOTOS.value
+
 
 def split_of(state_id: str) -> str | None:
     """Name of the split that lists *state_id*, or None."""
@@ -40,16 +44,28 @@ def collected(
     state_ids: Sequence[str],
     rows: Mapping[str, Mapping[str, str]],
 ) -> list[str]:
-    """Ids from *state_ids* that have a label row, in the order the split lists them."""
-    return [state_id for state_id in state_ids if state_id in rows]
+    """Ids from *state_ids* that can be scored, in the order the split lists them.
+
+    A registered state with no photos yet is not collected, so a shooting
+    session in progress does not break the run.
+    """
+    return [
+        state_id
+        for state_id in state_ids
+        if state_id in rows and rows[state_id]["status"] in SCOREABLE_STATUSES
+    ]
 
 
 def missing(
     state_ids: Sequence[str],
     rows: Mapping[str, Mapping[str, str]],
 ) -> list[str]:
-    """Ids from *state_ids* with no label row yet."""
-    return [state_id for state_id in state_ids if state_id not in rows]
+    """Ids from *state_ids* that cannot be scored yet, including unshot states."""
+    return [
+        state_id
+        for state_id in state_ids
+        if state_id not in rows or rows[state_id]["status"] not in SCOREABLE_STATUSES
+    ]
 
 
 def validate(rows: Sequence[Mapping[str, str]]) -> list[str]:
@@ -83,6 +99,8 @@ def validate(rows: Sequence[Mapping[str, str]]) -> list[str]:
         if status in SCOREABLE_STATUSES:
             if split is None:
                 problems.append(f"{state_id} is {status} but no split lists it")
+        elif status == PENDING_STATUS:
+            continue
         elif split is not None:
             problems.append(
                 f"{state_id} is listed in {split} but its status is {status}"
