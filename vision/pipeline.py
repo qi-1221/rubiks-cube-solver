@@ -2,12 +2,31 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
 import numpy as np
 
 from vision import config, classify
+
+
+@dataclass(frozen=True)
+class DetectorOptions:
+    """Detection switches. The defaults are the shipped behaviour.
+
+    The ablation turns stages off with neutral values instead of branching: a
+    zero chroma limit disables the shadow rule, and a corner cosine of 1.0
+    disables the corner gate.
+    """
+
+    shadow_l_delta: float = config.SHADOW_L_DELTA
+    shadow_chroma_max: float = config.SHADOW_CHROMA_MAX
+    max_corner_cos: float = config.MAX_CORNER_COS
+    allow_square_fallback: bool = True
+
+
+DEFAULT_OPTIONS: DetectorOptions = DetectorOptions()
 
 # Photo loading
 def load_image(path: Path) -> np.ndarray:
@@ -30,7 +49,11 @@ def background_colour(lab: np.ndarray) -> np.ndarray:
     mask[border:h-border, border:w-border] = 0
     border_lab = lab[mask == 1]
     return np.median(border_lab, axis=0)
-def face_mask(lab: np.ndarray, background: np.ndarray) -> np.ndarray:
+def face_mask(
+    lab: np.ndarray,
+    background: np.ndarray,
+    options: DetectorOptions = DEFAULT_OPTIONS,
+) -> np.ndarray:
     """Build a foreground mask from chroma-weighted Lab distance."""
     h, w = lab.shape[:2]
     diff = lab - background
@@ -42,8 +65,8 @@ def face_mask(lab: np.ndarray, background: np.ndarray) -> np.ndarray:
     fg = weighted_dist > config.BG_DIST_THRESHOLD
 
     chroma_diff = np.sqrt(diff[:, :, 1] ** 2 + diff[:, :, 2] ** 2)
-    shadow = (diff[:, :, 0] < -config.SHADOW_L_DELTA) & (
-        chroma_diff < config.SHADOW_CHROMA_MAX
+    shadow = (diff[:, :, 0] < -options.shadow_l_delta) & (
+        chroma_diff < options.shadow_chroma_max
     )
     fg = fg & ~shadow
 
@@ -93,12 +116,13 @@ def is_acceptable_quality(
     area_fraction: float,
     edge_ratio: float,
     corner_cos: float,
+    options: DetectorOptions = DEFAULT_OPTIONS,
 ) -> bool:
     """True when the quad is reasonably sized, square, and has right-angled corners."""
     return (
         config.MIN_QUAD_AREA_FRAC <= area_fraction <= config.MAX_QUAD_AREA_FRAC
         and edge_ratio >= config.MIN_EDGE_RATIO
-        and corner_cos <= config.MAX_CORNER_COS
+        and corner_cos <= options.max_corner_cos
     )
 
 
@@ -145,6 +169,7 @@ def is_hull_roughly_square(hull: np.ndarray) -> bool:
 def quad_from_contour(
     contour: np.ndarray,
     image_shape: tuple[int, ...],
+    options: DetectorOptions = DEFAULT_OPTIONS,
 ) -> np.ndarray | None: 
     """Fit a square-ish quad to the contour, rejecting non-square hulls."""
     hull = cv2.convexHull(contour)
@@ -160,12 +185,14 @@ def quad_from_contour(
         if len(approx) == 4:
             candidate = order_quad(approx.reshape(4, 2))
             area_frac, edge_ratio = quad_quality(candidate, image_shape)
-            if is_acceptable_quality(area_frac, edge_ratio, max_corner_cos(candidate)):
+            if is_acceptable_quality(
+                area_frac, edge_ratio, max_corner_cos(candidate), options
+            ):
                 return candidate
 
     box = order_quad(cv2.boxPoints(cv2.minAreaRect(hull)))
     area_frac, edge_ratio = quad_quality(box, image_shape)
-    if is_acceptable_quality(area_frac, edge_ratio, max_corner_cos(box)):
+    if is_acceptable_quality(area_frac, edge_ratio, max_corner_cos(box), options):
         return box
 
     return None
@@ -174,6 +201,7 @@ def quad_from_contour(
 def square_from_contour(
     contour: np.ndarray,
     image_shape: tuple[int, ...],
+    options: DetectorOptions = DEFAULT_OPTIONS,
 ) -> np.ndarray | None:
     """Force the contour's minimum-area box into a true square at the same place."""
     hull = cv2.convexHull(contour)
@@ -188,33 +216,40 @@ def square_from_contour(
     square = cv2.boxPoints(((centre_x, centre_y), (side, side), angle))
     quad = order_quad(np.asarray(square, dtype=np.float32))
     area_frac, edge_ratio = quad_quality(quad, image_shape)
-    if is_acceptable_quality(area_frac, edge_ratio, max_corner_cos(quad)):
+    if is_acceptable_quality(area_frac, edge_ratio, max_corner_cos(quad), options):
         return quad
 
     return None
 
 
-def detect_face_with_stage(image: np.ndarray) -> tuple[np.ndarray, str]:
+def detect_face_with_stage(
+    image: np.ndarray,
+    options: DetectorOptions = DEFAULT_OPTIONS,
+) -> tuple[np.ndarray, str]:
     """Detect the cube face and return (ordered_quad, stage_name)."""
     lab = to_lab_float(image)
     background = background_colour(lab)
 
-    contour = largest_contour(face_mask(lab, background))
+    contour = largest_contour(face_mask(lab, background, options))
     if contour is not None:
-        quad = quad_from_contour(contour, image.shape)
+        quad = quad_from_contour(contour, image.shape, options)
         if quad is not None:
             return order_quad(quad), "color"
 
-        squared = square_from_contour(contour, image.shape)
-        if squared is not None:
-            return squared, "color+squared"
+        if options.allow_square_fallback:
+            squared = square_from_contour(contour, image.shape, options)
+            if squared is not None:
+                return squared, "color+squared"
 
     raise ValueError("no cube face found")
 
 
-def detect_face(image: np.ndarray) -> np.ndarray: 
+def detect_face(
+    image: np.ndarray,
+    options: DetectorOptions = DEFAULT_OPTIONS,
+) -> np.ndarray:
     """Detect the cube face in the image and return its ordered quadrilateral corners."""
-    quad, _ = detect_face_with_stage(image)
+    quad, _ = detect_face_with_stage(image, options)
     return quad
 def warp_face(image: np.ndarray, quad: np.ndarray) -> np.ndarray: 
     """Warp the detected face quadrilateral to a square image"""
@@ -254,6 +289,7 @@ def get_centre_stickers(stickers: list[np.ndarray]) -> np.ndarray:
 def sample_state(
     state: str,
     stages_out: dict[str, str] | None = None,
+    options: DetectorOptions = DEFAULT_OPTIONS,
 ) -> tuple[dict[str, list[np.ndarray]], dict[str, np.ndarray]]:
     """Sample all 6 faces of a cube state and return (face_stickers, centre_palette)."""
     state_dir = config.RAW_DIR / state
@@ -266,7 +302,7 @@ def sample_state(
     for face in config.FACES:
         photo_path = state_dir / config.PHOTO_NAME[face]
         image = load_image(photo_path)
-        quad, stage = detect_face_with_stage(image)
+        quad, stage = detect_face_with_stage(image, options)
         if stages_out is not None:
             stages_out[face] = stage
 
@@ -277,7 +313,46 @@ def sample_state(
         centre_palette[face] = get_centre_stickers(stickers)
 
     return face_stickers, centre_palette
-    
+
+
+def sample_state_partial(
+    state: str,
+    options: DetectorOptions = DEFAULT_OPTIONS,
+) -> tuple[
+    dict[str, list[np.ndarray]],
+    dict[str, np.ndarray],
+    dict[str, str],
+    list[str],
+]:
+    """Sample every face that can be detected.
+
+    Returns (face_stickers, centre_palette, stages, failed_faces). A face in
+    ``failed_faces`` is absent from the other three, so the caller scores it as
+    zero instead of dropping it from the denominator.
+    """
+    state_dir = config.RAW_DIR / state
+    if not state_dir.exists():
+        raise FileNotFoundError(f"State directory not found: {state_dir}")
+
+    face_stickers: dict[str, list[np.ndarray]] = {}
+    centre_palette: dict[str, np.ndarray] = {}
+    stages: dict[str, str] = {}
+    failed_faces: list[str] = []
+
+    for face in config.FACES:
+        image = load_image(state_dir / config.PHOTO_NAME[face])
+        try:
+            quad, stage = detect_face_with_stage(image, options)
+        except ValueError:
+            failed_faces.append(face)
+            continue
+
+        stages[face] = stage
+        stickers = sample_face(warp_face(image, quad))
+        face_stickers[face] = stickers
+        centre_palette[face] = get_centre_stickers(stickers)
+
+    return face_stickers, centre_palette, stages, failed_faces
 
 # Assembly
 def assemble(all_stickers: dict[str, list[np.ndarray]], palette: dict[str, np.ndarray], classify_method: str = "anchors") -> str: 
