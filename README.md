@@ -8,21 +8,21 @@ Photos are uploaded as-is. If you upload valid photos again for the same state, 
 
 ## Results
 
-Tag `v1.0-eval` points at commit `1213c31`, the frozen detector. `RESULTS.md` contains the full report. Run `uv run python evaluate.py` to regenerate it from `data/raw/`.
+Tag `v1.1-eval` holds the current frozen results. It supersedes `v1.0-eval` after the `s057` U photo orientation correction. `RESULTS.md` contains the full report. Run `uv run python evaluate.py` to regenerate it from `data/raw/`.
 
 | split | method | stickers | faces | exact states | 95% CI stickers |
 | --- | --- | ---: | ---: | ---: | ---: |
-| holdout (38 states) | detector | 1975/2052 (96.2%) | 198/228 (86.8%) | 27/38 (71.1%) | 93.6 to 98.3 |
-| holdout (38 states) | fixed crop | 1459/2052 (71.1%) | 72/228 (31.6%) | 5/38 (13.2%) | 64.1 to 78.0 |
+| holdout (38 states) | detector | 1983/2052 (96.6%) | 199/228 (87.3%) | 28/38 (73.7%) | 94.1 to 98.7 |
+| holdout (38 states) | fixed crop | 1458/2052 (71.1%) | 72/228 (31.6%) | 5/38 (13.2%) | 64.1 to 77.9 |
 | tuning (20 states) | detector | 1052/1080 (97.4%) | 114/120 (95.0%) | 19/20 (95.0%) | 92.2 to 100.0 |
 | tuning (20 states) | fixed crop | 920/1080 (85.2%) | 77/120 (64.2%) | 9/20 (45.0%) | 75.8 to 93.3 |
 
-The headline is pooled holdout sticker accuracy: 1975/2052, 96.2%, 95% CI 93.6 to 98.3. The interval resamples states with 10,000 draws and seed 0. Sticker scores from one state stay together in each draw. A failed face scores zero stickers and stays in the denominator.
+The headline is pooled holdout sticker accuracy: 1983/2052, 96.6%, 95% CI 94.1 to 98.7. The interval resamples states with 10,000 draws and seed 0. Sticker scores from one state stay together in each draw. A failed face scores zero stickers and stays in the denominator.
 
 | holdout lighting | states | stickers | exact states | failed faces |
 | --- | ---: | ---: | ---: | ---: |
 | `daylight_window` | 25 | 1306/1350 (96.7%) | 19/25 (76.0%) | 1 |
-| `dim_shadow` | 6 | 303/324 (93.5%) | 4/6 (66.7%) | 0 |
+| `dim_shadow` | 6 | 311/324 (96.0%) | 5/6 (83.3%) | 0 |
 | `stress_glare` | 6 | 312/324 (96.3%) | 3/6 (50.0%) | 0 |
 | `warm_lamp` | 1 | 54/54 (100.0%) | 1/1 (100.0%) | 0 |
 
@@ -30,12 +30,11 @@ The pooling rule is fixed. The holdout is one result. Conditions give context an
 
 ## Failure gallery
 
-The frozen holdout has 30 faces below 9/9 across 11 states. These strings use Kociemba order. `got` is the classifier output. `detection failed` means no face sample was available, which still scores 0/9.
+The current holdout has 29 faces below 9/9 across 10 states. The corrected `s057` U photo is exact and no longer appears. These strings use Kociemba order. `got` is the classifier output. `detection failed` means no face sample was available, which still scores 0/9.
 
 | state | lighting | face | score | got | expected |
 | --- | --- | --- | ---: | --- | --- |
 | `s038` | `daylight_window` | `F` | 0/9 | `detection failed` | `BRDBFLFBR` |
-| `s057` | `dim_shadow` | `U` | 1/9 | `LDDRULLRD` | `DRLLURDDL` |
 | `s053` | `dim_shadow` | `U` | 3/9 | `DUFLUDLUU` | `UDULUFLDD` |
 | `s036` | `daylight_window` | `U` | 4/9 | `UUBLURUDL` | `LDBUURLDU` |
 | `s037` | `daylight_window` | `U` | 4/9 | `LFUUUUUBB` | `ULFUUBUUB` |
@@ -44,6 +43,7 @@ The frozen holdout has 30 faces below 9/9 across 11 states. These strings use Ko
 | `s038` | `daylight_window` | `R` | 6/9 | `DDLDRDDDR` | `FDLFRDDFR` |
 | `s046` | `daylight_window` | `U` | 6/9 | `DDRLUBDUU` | `FFRBUBDUU` |
 | `s053` | `dim_shadow` | `L` | 6/9 | `BUUFLRDBD` | `BDDFLRUBD` |
+| `s038` | `daylight_window` | `U` | 7/9 | `DUDDUDLDL` | `DUDFUFLDL` |
 
 Run `uv run python evaluate.py` to print both confusion matrices and the worst 20 faces. `data/qa/eval.json` holds the machine-readable output and stays gitignored.
 
