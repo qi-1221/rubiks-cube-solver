@@ -14,7 +14,7 @@ from typing import Final, Mapping, Sequence
 from cube_solver import config, dataio
 
 TUNING: Final[tuple[str, ...]] = tuple(f"s{index:03d}" for index in range(1, 21))
-HOLDOUT: Final[tuple[str, ...]] = tuple(f"s{index:03d}" for index in range(21, 51))
+HOLDOUT: Final[tuple[str, ...]] = tuple(f"s{index:03d}" for index in range(21, 59))
 
 SPLITS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
     {"tuning": TUNING, "holdout": HOLDOUT}
