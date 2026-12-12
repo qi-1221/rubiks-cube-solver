@@ -63,6 +63,23 @@ The pooled holdout is the headline; the condition rows are context. The small co
 
 The one detection failure is face `F` of `s038` in the daylight-window group. The worst non-failure is face `U` of `s053` at 3/9. Three faces then tie at 4/9: `U` of `s036`, `U` of `s037`, and `D` of `s042`.
 
+## Failure gallery
+
+The holdout has 29 faces below 9/9 across 10 states. These are the 10 worst; `evaluate.py` prints the worst 20. Strings use Kociemba order. `detection failed` means no face was sampled, which scores 0/9.
+
+| state | lighting | face | score | got | expected |
+| --- | --- | --- | ---: | --- | --- |
+| `s038` | `daylight_window` | `F` | 0/9 | `detection failed` | `BRDBFLFBR` |
+| `s053` | `dim_shadow` | `U` | 3/9 | `DUFLUDLUU` | `UDULUFLDD` |
+| `s036` | `daylight_window` | `U` | 4/9 | `UUBLURUDL` | `LDBUURLDU` |
+| `s037` | `daylight_window` | `U` | 4/9 | `LFUUUUUBB` | `ULFUUBUUB` |
+| `s042` | `daylight_window` | `D` | 4/9 | `FBDUDFRLD` | `FFBUDDRRL` |
+| `s038` | `daylight_window` | `B` | 6/9 | `UUUBBDUUU` | `BRBBBDUUU` |
+| `s038` | `daylight_window` | `R` | 6/9 | `DDLDRDDDR` | `FDLFRDDFR` |
+| `s046` | `daylight_window` | `U` | 6/9 | `DDRLUBDUU` | `FFRBUBDUU` |
+| `s053` | `dim_shadow` | `L` | 6/9 | `BUUFLRDBD` | `BDDFLRUBD` |
+| `s038` | `daylight_window` | `U` | 7/9 | `DUDDUDLDL` | `DUDFUFLDL` |
+
 ## Expanded collection
 
 The expanded holdout block is `s035` to `s058`:
@@ -88,7 +105,7 @@ Detector thresholds and colour-mask weights were tuned on `s001` to `s020`. The 
 
 ## Reproduction
 
-From the tagged tree:
+This needs the original photos in `data/raw/`, which are not in git. A fresh clone can run the tests but not the evaluation. From the tagged tree:
 
 ```powershell
 git checkout v1.1-eval
