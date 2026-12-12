@@ -33,7 +33,7 @@ Use your webcam or upload one JPEG or PNG per face. The app shows how to hold th
 
 ## Results
 
-Holdout set: 38 cubes (`s021` to `s058`), not used for tuning. The baseline samples a fixed center crop with no face detection.
+Holdout set: 38 cubes (`s021` to `s058`), not used for tuning. `s021` to `s034` were looked at while building the evaluation, but no detector code changed in response. The baseline samples a fixed center crop with no face detection.
 
 | method | stickers | faces | whole cubes |
 | --- | ---: | ---: | ---: |
