@@ -23,6 +23,8 @@ uv run streamlit run app.py
 
 Use your webcam or upload one JPEG or PNG per face. The app shows how to hold the cube at each step. If it reads an impossible cube, it shows the colors it saw and suggests faces to retake.
 
+No cube at hand? Choose **Upload photos** and use the six files in [`data/sample/`](data/sample), from `1_U.jpg` to `6_B.jpg`. They show `s001`, a cube from the tuning set.
+
 ### Reading the solution
 
 Hold the cube with white on top and green facing you, and keep it that way throughout. Each letter turns one face: `U` up, `R` right, `F` front, `D` down, `L` left, `B` back. Directions are as if you were looking straight at that face.
@@ -90,6 +92,7 @@ src/cube_solver/              cube model, labels and dataset commands
 vision/                       face detection, color reading, solving and evaluation
 tests/, vision/tests/         tests
 data/labels.csv               ground-truth labels
+data/sample/                  six photos to try the app with
 ```
 
 ## Development
@@ -98,7 +101,7 @@ data/labels.csv               ground-truth labels
 uv run pytest
 ```
 
-The dataset photos are not in git. The app and tests work without them, but these commands need the original photos in `data/raw/`:
+The full photo dataset is not in git. The app and tests work without them, but these commands need the original photos in `data/raw/`:
 
 ```bash
 uv run python run_vision.py s001   # writes debug images to data/vision/s001/
