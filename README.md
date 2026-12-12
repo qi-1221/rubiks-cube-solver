@@ -4,7 +4,7 @@
 
 Photograph the six faces of a scrambled Rubik's cube and get a move sequence that solves it. A Streamlit app guides you through the shots, reads the stickers with classical computer vision, and solves the cube with Kociemba's two-phase algorithm.
 
-![Uploading six face photos to the app and getting a verified solution](docs/images/demo.gif)
+![Uploading six face photos, then stepping through the 22-move solution until the cube is solved](docs/images/demo.gif)
 
 On 38 held-out cubes it read 96.6% of stickers correctly, and all 54 stickers on 73.7% of the cubes. See [Results](#results).
 
@@ -23,11 +23,13 @@ uv sync
 uv run streamlit run app.py
 ```
 
-Use your webcam or upload one JPEG or PNG per face. The app shows how to hold the cube at each step. If it reads an impossible cube, it shows the colors it saw and suggests faces to retake.
+Use your webcam or upload one JPEG or PNG per face. The app shows how to hold the cube for each shot, then walks you through the solution one move at a time with a drawing of every turn. If the colors it read can't form a real cube, it shows them so you can find and retake the wrong face.
 
 No cube at hand? Choose **Upload photos** and use the six files in [`data/sample/`](data/sample), from `1_U.jpg` to `6_B.jpg`. They show `s001`, a cube from the tuning set.
 
 ### Reading the solution
+
+The app spells out each move. Use its buttons or the left and right arrow keys to step through. If you copy the solution instead, this is the notation.
 
 Hold the cube with white on top and green facing you, and keep it that way throughout. Each letter turns one face: `U` up, `R` right, `F` front, `D` down, `L` left, `B` back. Directions are as if you were looking straight at that face.
 
@@ -90,6 +92,7 @@ The table assumes the standard color scheme: white opposite yellow, red opposite
 
 ```
 app.py                        Streamlit app: capture, check and solve
+app_view.py                   drawings of the net, the capture guide and the turning cube
 run_vision.py                 run the pipeline on one dataset cube and save debug images
 evaluate.py                   evaluate both splits against the labels
 src/cube_solver/              cube model, labels and dataset commands
@@ -116,4 +119,4 @@ To collect and label more cubes, see [docs/dataset.md](docs/dataset.md).
 
 ## Acknowledgments
 
-Herbert Kociemba designed the two-phase algorithm. This project uses [`kociemba`](https://github.com/muodov/kociemba), muodov's Python/C port (GPLv2).
+Herbert Kociemba designed the two-phase algorithm. This project uses [`kociemba`](https://github.com/muodov/kociemba), muodov's Python/C port (GPLv2). The app is set in [Rubik](https://github.com/googlefonts/rubik), under the [SIL Open Font License](static/Rubik-OFL.txt).
