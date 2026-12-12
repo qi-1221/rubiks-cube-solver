@@ -7,8 +7,8 @@ Leave the cube scrambled until the photos are off the phone. You can recover a
 blurred batch only while the cube stays in the recorded state.
 
 Do not type the state string by hand and do not read it off a photo.
-Use ``cube.apply_moves(cube.SOLVED, scramble)``. Capture rules live in README
-§Conventions.
+Use ``cube.apply_moves(cube.SOLVED, scramble)``. Capture rules live in
+the README section "Photographing a cube".
 """
 
 from __future__ import annotations
@@ -74,7 +74,7 @@ def summary(state_id: str, scramble: str, state: str) -> str:
         f"Scramble: {scramble}\n"
         f"Facelets: {state}\n"
         "Check the scramble against the physical cube before shooting. "
-        "See README §Conventions for capture."
+        "See 'Photographing a cube' in the README."
     )
 
 
