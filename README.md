@@ -8,7 +8,11 @@ On 38 held-out cubes it read 96.6% of stickers correctly, and all 54 stickers on
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer. On Windows, first install the Microsoft C++ Build Tools ("Desktop development with C++" workload), because `kociemba` compiles a C extension.
+You need [uv](https://docs.astral.sh/uv/), Python 3.12 or newer, and a C compiler, because `kociemba` is built from source:
+
+- **Windows:** Microsoft C++ Build Tools with the "Desktop development with C++" workload
+- **macOS:** `xcode-select --install`
+- **Debian/Ubuntu:** `sudo apt install build-essential`
 
 ```bash
 git clone https://github.com/qi-1221/rubiks-cube-solver.git
