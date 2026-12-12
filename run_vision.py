@@ -5,8 +5,9 @@ from __future__ import annotations
 import sys
 
 import cv2
-import pandas as pd
 
+from cube_solver import config as dataset_config
+from cube_solver import dataio
 from vision import config
 from vision.pipeline import load_image, detect_face, sample_state, assemble
 from vision.draw import draw_quad, contact_sheet
@@ -44,13 +45,13 @@ def main() -> int:
     out_path.write_text(state_str + "\n", encoding="utf-8")
     print(f"State saved to {out_path}")
 
-    df = pd.read_csv(config.DATA_DIR / "labels.csv")
-    matches = df.loc[df["state_id"] == state, "facelet_string"]
-    if matches.empty:
+    rows = dataio.read_rows(dataset_config.LABELS_CSV, dataset_config.LABEL_COLUMNS)
+    matches = [row["facelet_string"] for row in rows if row["state_id"] == state]
+    if not matches:
         print(f"No ground-truth row found in labels.csv for {state}.")
         return 1
 
-    expected_state = str(matches.iloc[0]).strip()
+    expected_state = matches[0].strip()
     if state_str == expected_state:
         print(f"[PASS] {state}: 54/54 stickers match ground truth.")
     else:
