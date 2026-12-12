@@ -64,5 +64,5 @@ FACE_GUIDE: dict[str, dict[str, str]] = {
     "F": {"above": "U", "right": "R", "below": "D", "left": "L"},
     "D": {"above": "F", "right": "R", "below": "B", "left": "L"},
     "L": {"above": "U", "right": "F", "below": "D", "left": "B"},
-    "B": {"above": "U", "right": "F", "below": "D", "left": "R"},
+    "B": {"above": "U", "right": "L", "below": "D", "left": "R"},
 }
