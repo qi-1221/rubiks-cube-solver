@@ -23,6 +23,14 @@ uv run streamlit run app.py
 
 Use your webcam or upload one JPEG or PNG per face. The app shows how to hold the cube at each step. If it reads an impossible cube, it shows the colors it saw and suggests faces to retake.
 
+### Reading the solution
+
+Hold the cube with white on top and green facing you, and keep it that way throughout. Each letter turns one face: `U` up, `R` right, `F` front, `D` down, `L` left, `B` back. Directions are as if you were looking straight at that face.
+
+- `R`: a quarter turn clockwise
+- `R'`: a quarter turn counterclockwise
+- `R2`: a half turn
+
 ## How it works
 
 1. **Find the face.** Estimate the background color from the image border, then mask pixels that differ from it in Lab color space. Shadows are dropped from the mask.
