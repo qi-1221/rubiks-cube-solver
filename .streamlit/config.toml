@@ -1,9 +1,25 @@
+[server]
+enableStaticServing = true
+
+# A neutral grey ground, like a photographer's grey card, so the six sticker
+# colours are the only saturated colours on the page.
 [theme]
-base = "dark"
-primaryColor = "#ff6b6b"
-backgroundColor = "#0f1117"
-secondaryBackgroundColor = "#1a1d24"
-textColor = "#e6edf3"
-borderColor = "#30363d"
+base = "light"
+primaryColor = "#17191b"
+backgroundColor = "#c6c9ca"
+secondaryBackgroundColor = "#f0f1f1"
+textColor = "#17191b"
+borderColor = "#7c8285"
+redBackgroundColor = "#f0f1f1"
+redTextColor = "#17191b"
 baseRadius = "0.5rem"
-paddingTop = "1rem"
+font = "Rubik, sans-serif"
+headingFont = "Rubik, sans-serif"
+headingFontSizes = ["2.75rem", "1.5rem", "1.25rem"]
+headingFontWeights = [700, 600, 600]
+
+[[theme.fontFaces]]
+family = "Rubik"
+url = "app/static/Rubik.ttf"
+weight = "300 900"
+style = "normal"
