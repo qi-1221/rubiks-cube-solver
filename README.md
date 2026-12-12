@@ -1,5 +1,7 @@
 # Rubik's cube solver
 
+[![Tests](https://github.com/qi-1221/rubiks-cube-solver/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/qi-1221/rubiks-cube-solver/actions/workflows/tests.yml)
+
 Photograph the six faces of a scrambled Rubik's cube and get a move sequence that solves it. A Streamlit app guides you through the shots, reads the stickers with classical computer vision, and solves the cube with Kociemba's two-phase algorithm.
 
 ![The app after solving a cube: the detected net, the 54-character state and a verified 22-move solution](docs/images/solved.png)
