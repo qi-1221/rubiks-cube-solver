@@ -1,7 +1,7 @@
 [project]
 name = "cube-solver"
 version = "0.1.0"
-description = "Add your description here"
+description = "Read a scrambled Rubik's cube from six photos and solve it with Kociemba's algorithm"
 readme = "README.md"
 authors = [
     { name = "q.yan", email = "q.yan@student.tue.nl" }
@@ -16,9 +16,6 @@ dependencies = [
     "scipy>=1.13",
     "streamlit>=1.67.0",
 ]
-
-[project.scripts]
-cube-solver = "cube_solver:main"
 
 [build-system]
 requires = ["uv_build>=0.12.8,<0.13.0"]
