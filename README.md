@@ -4,7 +4,7 @@
 
 Photograph the six faces of a scrambled Rubik's cube and get a move sequence that solves it. A Streamlit app guides you through the shots, reads the stickers with classical computer vision, and solves the cube with Kociemba's two-phase algorithm.
 
-![The app after solving a cube: the detected net, the 54-character state and a verified 22-move solution](docs/images/solved.png)
+![Uploading six face photos to the app and getting a verified solution](docs/images/demo.gif)
 
 On 38 held-out cubes it read 96.6% of stickers correctly, and all 54 stickers on 73.7% of the cubes. See [Results](#results).
 
