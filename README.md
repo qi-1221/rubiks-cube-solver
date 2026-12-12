@@ -86,14 +86,10 @@ The table assumes the standard color scheme: white opposite yellow, red opposite
 app.py                        Streamlit app: capture, check and solve
 run_vision.py                 run the pipeline on one dataset cube and save debug images
 evaluate.py                   evaluate both splits against the labels
-src/cube_solver/cube.py       virtual cube and move tables
-src/cube_solver/config.py     paths, schemas and enumerations
-src/cube_solver/dataio.py     CSV, EXIF ordering, grouping, hashing and copies
-src/cube_solver/dataset/      state entry and ingest CLIs
-vision/                       face detection, sampling, classification, solving and evaluation
-tests/, vision/tests/         pytest tests
+src/cube_solver/              cube model, labels and dataset commands
+vision/                       face detection, color reading, solving and evaluation
+tests/, vision/tests/         tests
 data/labels.csv               ground-truth labels
-docs/dataset.md               how to add cubes to the dataset
 ```
 
 ## Development
