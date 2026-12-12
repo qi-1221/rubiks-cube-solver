@@ -37,6 +37,8 @@ Hold the cube with white on top and green facing you, and keep it that way throu
 
 ## How it works
 
+![One face going through the pipeline: the photo with the detected outline, the straightened face with sampling areas, and the nine colors read](docs/images/pipeline.png)
+
 1. **Find the face.** Estimate the background color from the image border, then mask pixels that differ from it in Lab color space. Shadows are dropped from the mask.
 2. **Straighten it.** Fit a quadrilateral to the largest region, reject skewed or badly sized fits, and warp the face to a square.
 3. **Sample the stickers.** Split the square into a 3×3 grid and take the median color at the middle of each cell.
